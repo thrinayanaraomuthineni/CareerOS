@@ -13,7 +13,7 @@ import {
   MULTI_STREAM_CAREERS,
   getBroadCategoryMeta,
   inferBroadCategoryFromDomain,
-} from './multiStreamCareers';
+} from './multiStreamCareers.ts';
 
 export { BROAD_CAREER_CATEGORIES, getBroadCategoryMeta, inferBroadCategoryFromDomain };
 
