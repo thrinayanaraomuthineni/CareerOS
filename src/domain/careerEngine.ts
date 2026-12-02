@@ -36,6 +36,12 @@ export const LEARNING_STYLES: readonly LearningStyle[] = [
 ];
 
 export const CAREER_DOMAINS: readonly string[] = [
+  'Science & Research',
+  'Medicine & Healthcare',
+  'Commerce, Finance & Business',
+  'Arts, Humanities & Law',
+  'Design & Creative Fields',
+  'Civil & Core Engineering',
   'Software Engineering',
   'AI & Machine Learning',
   'Data Science & Analytics',
@@ -44,6 +50,7 @@ export const CAREER_DOMAINS: readonly string[] = [
   'Cybersecurity',
   'UX & Product Design',
   'FinTech & Quantitative',
+  'Media, Education & Vocational',
 ];
 
 interface DomainRequirement {
@@ -130,6 +137,68 @@ const DOMAIN_BENCHMARKS: Record<string, DomainRequirement> = {
       { name: 'Algorithms & Low-Latency Systems', targetLevel: 80, aliases: ['algorithms', 'c++', 'dsa', 'systems'] },
       { name: 'SQL & Time-Series Data', targetLevel: 75, aliases: ['sql', 'time series', 'data', 'pandas'] },
       { name: 'Financial Markets Fundamentals', targetLevel: 70, aliases: ['finance', 'markets', 'economics', 'fintech'] },
+    ],
+  },
+  'Science & Research': {
+    roleTitle: 'Research Scientist',
+    requiredSkills: [
+      { name: 'Scientific Method & Experiment Design', targetLevel: 75, aliases: ['science', 'research', 'experiment', 'lab'] },
+      { name: 'Biology / Chemistry / Physics Foundations', targetLevel: 75, aliases: ['biology', 'chemistry', 'physics'] },
+      { name: 'Data Recording & Statistics', targetLevel: 70, aliases: ['statistics', 'data', 'excel', 'math'] },
+      { name: 'Scientific Reading & Report Writing', targetLevel: 70, aliases: ['writing', 'report', 'communication'] },
+    ],
+  },
+  'Medicine & Healthcare': {
+    roleTitle: 'Doctor / Healthcare Professional',
+    requiredSkills: [
+      { name: 'Human Biology & Anatomy Basics', targetLevel: 80, aliases: ['biology', 'anatomy', 'physiology', 'medicine'] },
+      { name: 'Chemistry & Pharmacology Basics', targetLevel: 75, aliases: ['chemistry', 'biochemistry', 'pharmacy'] },
+      { name: 'Patient Communication & Empathy', targetLevel: 75, aliases: ['communication', 'empathy', 'counseling', 'care'] },
+      { name: 'Observation & Clinical Reasoning', targetLevel: 75, aliases: ['observation', 'problem solving', 'diagnosis'] },
+    ],
+  },
+  'Commerce, Finance & Business': {
+    roleTitle: 'Financial & Business Analyst',
+    requiredSkills: [
+      { name: 'Accounting & Financial Statements', targetLevel: 80, aliases: ['accounting', 'commerce', 'bookkeeping', 'balance sheet'] },
+      { name: 'Spreadsheets & Financial Modeling', targetLevel: 75, aliases: ['excel', 'spreadsheet', 'modeling', 'finance'] },
+      { name: 'Economics & Business Strategy', targetLevel: 70, aliases: ['economics', 'business', 'marketing', 'strategy'] },
+      { name: 'Clear Presentation & Communication', targetLevel: 70, aliases: ['communication', 'presentation', 'writing'] },
+    ],
+  },
+  'Arts, Humanities & Law': {
+    roleTitle: 'Legal, Policy & Humanities Specialist',
+    requiredSkills: [
+      { name: 'Critical Reading & Research', targetLevel: 80, aliases: ['reading', 'research', 'history', 'civics', 'law'] },
+      { name: 'Clear Writing & Structured Arguments', targetLevel: 80, aliases: ['writing', 'essay', 'journalism', 'debate', 'legal'] },
+      { name: 'Public Speaking & Communication', targetLevel: 75, aliases: ['public speaking', 'debate', 'communication', 'teaching'] },
+      { name: 'Ethics & Civic Awareness', targetLevel: 70, aliases: ['ethics', 'policy', 'current affairs', 'sociology'] },
+    ],
+  },
+  'Civil & Core Engineering': {
+    roleTitle: 'Core Mechanical / Civil / Electrical Engineer',
+    requiredSkills: [
+      { name: 'Applied Physics & Mathematics', targetLevel: 80, aliases: ['physics', 'math', 'mechanics', 'calculus'] },
+      { name: 'Technical Drawing & 3D CAD', targetLevel: 75, aliases: ['cad', 'autocad', 'drawing', 'sketching', '3d'] },
+      { name: 'Materials, Circuits & Systems', targetLevel: 75, aliases: ['circuits', 'electronics', 'materials', 'structural', 'robotics'] },
+      { name: 'Safety & Project Planning', targetLevel: 70, aliases: ['planning', 'estimation', 'safety', 'engineering'] },
+    ],
+  },
+  'Design & Creative Fields': {
+    roleTitle: 'Visual Designer / Architect',
+    requiredSkills: [
+      { name: 'Visual Composition & Sketching', targetLevel: 80, aliases: ['sketching', 'drawing', 'art', 'visual', 'color'] },
+      { name: 'Typography & Layout Design', targetLevel: 75, aliases: ['typography', 'layout', 'graphic design', 'canva', 'figma'] },
+      { name: 'Creative Problem Solving', targetLevel: 75, aliases: ['design', 'architecture', 'branding', 'creative'] },
+      { name: 'Portfolio Storytelling', targetLevel: 70, aliases: ['portfolio', 'storytelling', 'presentation'] },
+    ],
+  },
+  'Media, Education & Vocational': {
+    roleTitle: 'Creative Media & Practical Specialist',
+    requiredSkills: [
+      { name: 'Storytelling & Communication', targetLevel: 75, aliases: ['storytelling', 'media', 'video', 'writing', 'communication'] },
+      { name: 'Hands-On Craft & Production', targetLevel: 75, aliases: ['editing', 'filmmaking', 'cooking', 'coaching', 'solar', 'craft'] },
+      { name: 'Planning & Teamwork', targetLevel: 70, aliases: ['planning', 'teamwork', 'organization', 'leadership'] },
     ],
   },
 };
@@ -221,28 +290,28 @@ export function validateStudentProfileInput(
 export function inferSkillCategory(skillName: string): SkillCategory {
   const lower = skillName.toLowerCase();
   if (
-    /(python|pytorch|tensorflow|ml|ai|data|sql|pandas|statistics|nlp|llm|analytics)/.test(
+    /(python|pytorch|tensorflow|ml|ai|data|sql|pandas|statistics|nlp|llm|analytics|biology|chemistry|genetics|research|lab)/.test(
       lower
     )
   ) {
     return 'Data & AI';
   }
   if (
-    /(figma|ux|ui|design|product|research|strategy|wirefram|accessibility)/.test(
+    /(figma|ux|ui|design|product|strategy|wirefram|accessibility|sketching|typography|branding|graphic|architecture|storytelling|film|video)/.test(
       lower
     )
   ) {
     return 'Product & Design';
   }
   if (
-    /(docker|kubernetes|aws|gcp|azure|cloud|linux|terraform|ci\/cd|system|security|network)/.test(
+    /(docker|kubernetes|aws|gcp|azure|cloud|linux|terraform|ci\/cd|system|security|network|cad|structural|mechanical|electrical|circuits|robotics|civil|thermodynamics|solar)/.test(
       lower
     )
   ) {
     return 'Engineering';
   }
   if (
-    /(react|typescript|javascript|node|express|java|c\+\+|go|rust|html|css|git|next)/.test(
+    /(react|typescript|javascript|node|express|java|c\+\+|go|rust|html|css|git|next|excel|accounting|finance|modeling)/.test(
       lower
     )
   ) {

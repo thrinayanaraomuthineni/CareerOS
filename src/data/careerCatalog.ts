@@ -1,4 +1,5 @@
 import type {
+  BroadCareerCategoryId,
   CareerCatalogEntry,
   CareerDomainName,
   CareerMarketContext,
@@ -7,6 +8,14 @@ import type {
   EntryBarrierLevel,
   LearningStyle,
 } from '../types/domain';
+import {
+  BROAD_CAREER_CATEGORIES,
+  MULTI_STREAM_CAREERS,
+  getBroadCategoryMeta,
+  inferBroadCategoryFromDomain,
+} from './multiStreamCareers';
+
+export { BROAD_CAREER_CATEGORIES, getBroadCategoryMeta, inferBroadCategoryFromDomain };
 
 const CURATED_DATASET_LABEL =
   'Curated CareerOS Reference Dataset (Non-Live Estimate)' as const;
@@ -372,7 +381,7 @@ const SKILL_LIB: Record<string, SkillBlueprint> = {
   ),
 };
 
-export const CAREER_CATALOG: readonly CareerCatalogEntry[] = [
+const LEGACY_TECH_CAREERS: readonly CareerCatalogEntry[] = [
   // =========================================================================
   // A. SOFTWARE ENGINEERING (5)
   // =========================================================================
@@ -2726,18 +2735,109 @@ export const CAREER_CATALOG: readonly CareerCatalogEntry[] = [
   },
 ];
 
+function defaultUsefulSubjectsForDomain(domain: CareerDomainName): string[] {
+  switch (domain) {
+    case 'Software Engineering':
+      return ['Mathematics', 'Computer Science / IT', 'Logical Reasoning'];
+    case 'AI & Machine Learning':
+      return ['Mathematics (Linear Algebra & Probability)', 'Statistics', 'Computer Science'];
+    case 'Data Science & Analytics':
+      return ['Mathematics', 'Statistics', 'Economics or Computer Science'];
+    case 'Product Management':
+      return ['Mathematics', 'Economics / Business Studies', 'Communication & Writing'];
+    case 'Cloud & DevOps':
+      return ['Computer Science', 'Networking Basics', 'Mathematics'];
+    case 'Cybersecurity':
+      return ['Computer Science', 'Networking & Logic', 'Mathematics'];
+    case 'UX & Product Design':
+      return ['Art & Visual Design', 'Psychology', 'Communication or Computer Applications'];
+    case 'FinTech & Quantitative':
+      return ['Mathematics', 'Economics & Finance', 'Statistics / Computer Science'];
+    default:
+      return ['Core School Subjects', 'Communication', 'Problem Solving'];
+  }
+}
+
+const ENRICHED_LEGACY_CAREERS: CareerCatalogEntry[] = LEGACY_TECH_CAREERS.map((entry) => {
+  const { broadCategory, subArea } = inferBroadCategoryFromDomain(entry.domain);
+  const peerIds = LEGACY_TECH_CAREERS.filter(
+    (other) => other.id !== entry.id && other.domain === entry.domain
+  )
+    .slice(0, 3)
+    .map((other) => other.id);
+
+  return {
+    ...entry,
+    broadCategory: entry.broadCategory ?? broadCategory,
+    subArea: entry.subArea ?? subArea,
+    usefulSubjects: entry.usefulSubjects ?? defaultUsefulSubjectsForDomain(entry.domain),
+    relatedCareerIds: entry.relatedCareerIds ?? peerIds,
+  };
+});
+
+export const CAREER_CATALOG: readonly CareerCatalogEntry[] = [
+  ...ENRICHED_LEGACY_CAREERS,
+  ...MULTI_STREAM_CAREERS,
+];
+
 export const ALL_CAREER_DOMAINS: readonly CareerDomainName[] = [
+  'Science & Research',
+  'Medicine & Healthcare',
+  'Commerce, Finance & Business',
+  'Arts, Humanities & Law',
+  'Design & Creative Fields',
+  'UX & Product Design',
+  'Civil & Core Engineering',
   'Software Engineering',
   'AI & Machine Learning',
   'Data Science & Analytics',
   'Product Management',
   'Cloud & DevOps',
   'Cybersecurity',
-  'UX & Product Design',
   'FinTech & Quantitative',
+  'Media, Education & Vocational',
 ];
 
 export function getCareerById(id: string | null | undefined): CareerCatalogEntry | undefined {
   if (!id) return undefined;
   return CAREER_CATALOG.find((career) => career.id === id);
+}
+
+export function getCareersByBroadCategory(
+  category: BroadCareerCategoryId,
+  subArea?: string | null
+): CareerCatalogEntry[] {
+  return CAREER_CATALOG.filter((career) => {
+    const resolved =
+      career.broadCategory ?? inferBroadCategoryFromDomain(career.domain).broadCategory;
+    if (resolved !== category) return false;
+    if (subArea && subArea !== 'All') {
+      const resolvedSub =
+        career.subArea ?? inferBroadCategoryFromDomain(career.domain).subArea;
+      return resolvedSub === subArea;
+    }
+    return true;
+  });
+}
+
+export function getRelatedCareers(career: CareerCatalogEntry, limit = 3): CareerCatalogEntry[] {
+  const explicit = (career.relatedCareerIds ?? [])
+    .map((id) => getCareerById(id))
+    .filter((c): c is CareerCatalogEntry => Boolean(c && c.id !== career.id));
+
+  if (explicit.length >= limit) {
+    return explicit.slice(0, limit);
+  }
+
+  const seen = new Set<string>([career.id, ...explicit.map((c) => c.id)]);
+  const resolvedCategory =
+    career.broadCategory ?? inferBroadCategoryFromDomain(career.domain).broadCategory;
+
+  const fallback = CAREER_CATALOG.filter((c) => {
+    if (seen.has(c.id)) return false;
+    const cat = c.broadCategory ?? inferBroadCategoryFromDomain(c.domain).broadCategory;
+    return cat === resolvedCategory || c.domain === career.domain;
+  });
+
+  return [...explicit, ...fallback].slice(0, limit);
 }

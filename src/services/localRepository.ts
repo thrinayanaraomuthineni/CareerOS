@@ -14,10 +14,22 @@ import type {
   GeminiCareerService,
 } from './interfaces';
 import { createInitialWorkspace } from './seedData';
+import { buildAuthHeaders } from './sessionToken';
 
-const STORAGE_KEY = 'careeros_workspace_v1';
+const STORAGE_KEY_PREFIX = 'careeros_workspace_v2_';
+let activeCacheUserId: string | null = null;
 
-function hydrateWorkspaceDefaults(state: WorkspaceState): WorkspaceState {
+export function setActiveCacheUserId(userId: string | null): void {
+  activeCacheUserId = userId;
+}
+
+function getUserStorageKey(userId?: string | null): string | null {
+  const id = userId ?? activeCacheUserId;
+  if (!id) return null;
+  return `${STORAGE_KEY_PREFIX}${id}`;
+}
+
+export function hydrateWorkspaceDefaults(state: WorkspaceState): WorkspaceState {
   const nowIso = state.lastSyncedAt || new Date().toISOString();
   return {
     ...state,
@@ -27,6 +39,10 @@ function hydrateWorkspaceDefaults(state: WorkspaceState): WorkspaceState {
     jobApplications: Array.isArray(state.jobApplications) ? state.jobApplications : [],
     activities: Array.isArray(state.activities) ? state.activities : [],
     notifications: Array.isArray(state.notifications) ? state.notifications : [],
+    archivedRoadmaps:
+      state.archivedRoadmaps && typeof state.archivedRoadmaps === 'object'
+        ? state.archivedRoadmaps
+        : {},
     discoveryState: state.discoveryState ?? {
       primaryCareerId: null,
       savedCareerIds: [],
@@ -41,8 +57,9 @@ function hydrateWorkspaceDefaults(state: WorkspaceState): WorkspaceState {
 
 function readBrowserStorage(): WorkspaceState | null {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = getUserStorageKey();
+    if (!key || typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as WorkspaceState;
     if (!parsed || typeof parsed !== 'object' || !parsed.studentProfile) {
@@ -54,28 +71,24 @@ function readBrowserStorage(): WorkspaceState | null {
   }
 }
 
-function writeBrowserStorage(state: WorkspaceState): void {
+export function writeBrowserStorage(state: WorkspaceState): void {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const key = getUserStorageKey(state.studentProfile?.id);
+    if (!key || typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(key, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors gracefully
   }
 }
 
-/**
- * Local Development Data Repository.
- * Persists through the Node.js Express backend (`/api/*`) and mirrors to browser
- * storage for resilient offline/preview fallback. Designed to be cleanly swapped
- * with a FirestoreDataRepository once Firebase credentials are provisioned.
- */
 export class LocalDataRepository implements DataRepository {
   public readonly providerName = 'local-api' as const;
 
   async loadWorkspace(): Promise<WorkspaceState> {
     try {
       const response = await fetch('/api/workspace', {
-        headers: { Accept: 'application/json' },
+        headers: buildAuthHeaders(),
+        credentials: 'same-origin',
       });
       if (response.ok) {
         const data = hydrateWorkspaceDefaults(
@@ -85,7 +98,7 @@ export class LocalDataRepository implements DataRepository {
         return data;
       }
     } catch {
-      // Fall back to local browser store if backend unreachable
+      // Fall back to user-scoped browser store if backend unreachable
     }
 
     const cached = readBrowserStorage();
@@ -93,19 +106,15 @@ export class LocalDataRepository implements DataRepository {
       return { ...cached, storageProvider: 'local-browser' };
     }
 
-    const seeded = createInitialWorkspace();
-    writeBrowserStorage(seeded);
-    return { ...seeded, storageProvider: 'local-browser' };
+    return { ...createInitialWorkspace(), storageProvider: 'local-browser' };
   }
 
   async saveProfile(input: StudentProfileInput): Promise<WorkspaceState> {
     try {
       const response = await fetch('/api/profile', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+        credentials: 'same-origin',
         body: JSON.stringify(input),
       });
       if (response.ok) {
@@ -115,7 +124,7 @@ export class LocalDataRepository implements DataRepository {
         writeBrowserStorage(updated);
         return updated;
       }
-      if (response.status === 400) {
+      if (response.status === 400 || response.status === 401) {
         const errPayload = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
@@ -124,10 +133,12 @@ export class LocalDataRepository implements DataRepository {
         );
       }
     } catch (err) {
-      if (err instanceof Error && err.message.includes('validation')) {
+      if (
+        err instanceof Error &&
+        (err.message.includes('validation') || err.message.includes('sign in'))
+      ) {
         throw err;
       }
-      // Graceful local fallback if server request fails transiently
     }
 
     const current = (await this.loadWorkspace()) ?? createInitialWorkspace();
@@ -142,10 +153,8 @@ export class LocalDataRepository implements DataRepository {
     try {
       const response = await fetch('/api/workspace', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+        credentials: 'same-origin',
         body: JSON.stringify(normalized),
       });
       if (response.ok) {
@@ -162,25 +171,7 @@ export class LocalDataRepository implements DataRepository {
   }
 
   async resetWorkspace(): Promise<WorkspaceState> {
-    try {
-      const response = await fetch('/api/workspace/reset', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-      });
-      if (response.ok) {
-        const fresh = hydrateWorkspaceDefaults(
-          (await response.json()) as WorkspaceState
-        );
-        writeBrowserStorage(fresh);
-        return fresh;
-      }
-    } catch {
-      // Fallback to local reset
-    }
-
-    const fresh = createInitialWorkspace();
-    writeBrowserStorage(fresh);
-    return { ...fresh, storageProvider: 'local-browser' };
+    return this.loadWorkspace();
   }
 
   async getSystemReadiness(): Promise<SystemReadinessStatus> {
@@ -198,7 +189,7 @@ export class LocalDataRepository implements DataRepository {
           storageMode: firebase.isConfigured ? 'firestore' : 'local-development',
           firebaseConfigured: firebase.isConfigured,
           geminiConfigured: Boolean(payload.geminiConfigured),
-          phase: 'CareerOS Active',
+          phase: 'CareerOS Galaxy',
         };
       }
     } catch {
@@ -210,7 +201,7 @@ export class LocalDataRepository implements DataRepository {
       storageMode: 'local-development',
       firebaseConfigured: firebase.isConfigured,
       geminiConfigured: false,
-      phase: 'CareerOS Active',
+      phase: 'CareerOS Galaxy',
     };
   }
 }
@@ -224,7 +215,7 @@ export class LocalAuthService implements AuthService {
 
   getCurrentUser(): AuthUserSummary {
     return {
-      uid: 'stu_local_primary',
+      uid: activeCacheUserId || 'anonymous',
       email: null,
       displayName: 'Student Account',
       provider: this.isFirebaseConfigured ? 'firebase' : 'local-dev',
@@ -232,15 +223,10 @@ export class LocalAuthService implements AuthService {
   }
 
   async signOut(): Promise<void> {
-    // Local dev session remains active; Firebase signOut will plug in here in Phase 2+
+    activeCacheUserId = null;
   }
 }
 
-/**
- * Phase 1 Gemini Career Service contract stub.
- * Intentionally does NOT fabricate AI responses; verifies readiness via `/api/health`
- * and returns typed unavailability responses until Phase 2+ modules activate Gemini endpoints.
- */
 export class Phase1GeminiCareerService implements GeminiCareerService {
   async isReady(): Promise<boolean> {
     try {
@@ -257,7 +243,7 @@ export class Phase1GeminiCareerService implements GeminiCareerService {
     return {
       available: false,
       reason: 'PHASE_1_INTERFACE_ONLY',
-      message: `${workflow} is architected for Phase 2+ via server-side Gemini API endpoints.`,
+      message: `${workflow} is powered by server-side Gemini API endpoints.`,
     };
   }
 

@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
+  Bookmark,
   ChevronDown,
+  LogOut,
   Menu,
   Moon,
-  RotateCcw,
   Search,
   Settings,
   Sun,
   UserPen,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { getModuleConfig, NAVIGATION_MODULES } from '../../config/navigation';
 import { CAREER_CATALOG } from '../../data/careerCatalog';
 import { useCareerOS } from '../../context/CareerOSContext';
+import { UserAvatar } from '../ui/Primitives';
 
 interface TopNavProps {
   onOpenMobileMenu: () => void;
@@ -20,6 +24,8 @@ interface TopNavProps {
 
 export function TopNav({ onOpenMobileMenu }: TopNavProps) {
   const {
+    authUser,
+    logoutAccount,
     activeModule,
     setActiveModule,
     isOnboardingOpen,
@@ -29,10 +35,11 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
     setSearchQuery,
     theme,
     toggleTheme,
+    soundEnabled,
+    toggleSound,
     unreadNotificationsCount,
     markAllNotificationsRead,
     markNotificationRead,
-    resetWorkspaceData,
   } = useCareerOS();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -73,13 +80,8 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
 
   const { studentProfile } = workspace;
   const activeConfig = getModuleConfig(activeModule);
-
-  const initials = useMemo(() => {
-    if (!studentProfile.name.trim()) return 'ST';
-    const parts = studentProfile.name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }, [studentProfile.name]);
+  const displayName =
+    studentProfile.name?.trim() || authUser?.name || 'Student Account';
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -119,24 +121,24 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
   }, [searchQuery, setActiveModule, setSearchQuery]);
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0D1322]/95 backdrop-blur-sm border-b border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#EBF1FF]/86 dark:bg-[#080E24]/88 backdrop-blur-md border-b border-indigo-200/85 dark:border-indigo-400/18 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
       {/* Left zone: mobile drawer button + current section */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+          className="lg:hidden p-2 -ml-2 rounded-xl text-slate-600 hover:bg-indigo-50 dark:text-slate-300 dark:hover:bg-indigo-500/15 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <Menu className="w-5 h-5" />
         </button>
 
         <div className="flex items-center gap-2 text-sm min-w-0">
-          <span className="hidden sm:inline text-slate-400 dark:text-slate-500 whitespace-nowrap">
+          <span className="hidden sm:inline text-slate-400 dark:text-indigo-300/60 whitespace-nowrap">
             CareerOS
           </span>
           <span
-            className="hidden sm:inline text-slate-300 dark:text-slate-700"
+            className="hidden sm:inline text-slate-300 dark:text-indigo-500/40"
             aria-hidden="true"
           >
             /
@@ -166,24 +168,24 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => setSearchFocused(true)}
-          placeholder="Search careers or sections..."
-          className="w-full h-10 pl-10 pr-4 text-sm rounded-lg bg-slate-50 border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 transition-colors"
+          placeholder="Search careers, specialisations, or sections..."
+          className="w-full h-10 pl-10 pr-4 text-sm rounded-xl bg-white/80 border border-indigo-200/85 text-[#0B132B] placeholder:text-slate-500/80 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#0D1533] dark:border-indigo-400/20 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-cyan-400 transition-colors"
         />
 
         {searchFocused && searchQuery.trim().length > 0 ? (
           <div
             role="listbox"
             aria-label="Search results"
-            className="absolute left-0 right-0 mt-2 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-40"
+            className="absolute left-0 right-0 mt-2 bg-[#F9FAFF]/98 dark:bg-[#0C1329] border border-indigo-200/90 dark:border-indigo-400/25 rounded-xl shadow-[0_16px_40px_-16px_rgba(79,70,229,0.28)] overflow-hidden z-40"
           >
             {searchResults.length > 0 ? (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className="divide-y divide-indigo-50 dark:divide-indigo-400/15">
                 {searchResults.map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
                       onClick={item.onSelect}
-                      className="w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-indigo-50/70 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer"
                     >
                       <span className="text-sm font-medium text-[#0B132B] dark:text-slate-100 truncate">
                         {item.label}
@@ -204,18 +206,44 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
         ) : null}
       </div>
 
-      {/* Right zone: Theme toggle, Notifications, Profile Dropdown */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right zone: Sound toggle, Theme toggle, Notifications, Profile Dropdown */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={toggleSound}
+          aria-label={soundEnabled ? 'Mute sound effects' : 'Enable subtle sound effects'}
+          title={
+            soundEnabled
+              ? 'Sound effects: On (click to mute)'
+              : 'Sound effects: Off (click to enable)'
+          }
+          className={`p-2 rounded-xl transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+            soundEnabled
+              ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-cyan-300 dark:bg-indigo-500/20 dark:hover:bg-indigo-500/30'
+              : 'text-slate-500 hover:text-[#0B132B] hover:bg-indigo-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-indigo-500/15'
+          }`}
+        >
+          {soundEnabled ? (
+            <Volume2 className="w-[18px] h-[18px]" />
+          ) : (
+            <VolumeX className="w-[18px] h-[18px]" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={toggleTheme}
           aria-label={
-            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+            theme === 'light'
+              ? 'Switch to Midnight Galaxy dark theme'
+              : 'Switch to Aurora Galaxy light theme'
           }
           title={
-            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+            theme === 'light'
+              ? 'Switch to Midnight Galaxy (Dark)'
+              : 'Switch to Aurora Galaxy (Light)'
           }
-          className="p-2 rounded-lg text-slate-600 hover:text-[#0B132B] hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="p-2 rounded-xl text-slate-600 hover:text-[#0B132B] hover:bg-indigo-50 dark:text-cyan-200 dark:hover:text-white dark:hover:bg-indigo-500/15 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           {theme === 'light' ? (
             <Moon className="w-[18px] h-[18px]" />
@@ -234,11 +262,11 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
             }}
             aria-label={`Notifications (${unreadNotificationsCount} unread)`}
             aria-expanded={notificationsOpen}
-            className="relative p-2 rounded-lg text-slate-600 hover:text-[#0B132B] hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="relative p-2 rounded-xl text-slate-600 hover:text-[#0B132B] hover:bg-indigo-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-indigo-500/15 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <Bell className="w-[18px] h-[18px]" />
             {unreadNotificationsCount > 0 ? (
-              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center tabular-nums">
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 dark:bg-cyan-400 text-white dark:text-[#050816] text-[10px] font-mono font-bold flex items-center justify-center tabular-nums">
                 {unreadNotificationsCount}
               </span>
             ) : null}
@@ -248,9 +276,9 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
             <div
               role="region"
               aria-label="Notifications"
-              className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-40"
+              className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-[#F9FAFF]/98 dark:bg-[#0C1329] border border-indigo-200/90 dark:border-indigo-400/25 rounded-2xl shadow-[0_16px_40px_-16px_rgba(79,70,229,0.28)] overflow-hidden z-40"
             >
-              <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="px-4 py-3 border-b border-indigo-100/80 dark:border-indigo-400/15 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[#0B132B] dark:text-white font-display">
                   Updates
                 </h3>
@@ -258,13 +286,13 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                   <button
                     type="button"
                     onClick={markAllNotificationsRead}
-                    className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-cyan-300 cursor-pointer"
                   >
                     Mark all read
                   </button>
                 ) : null}
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+              <div className="divide-y divide-indigo-50 dark:divide-indigo-400/15 max-h-72 overflow-y-auto">
                 {workspace.notifications.length > 0 ? (
                   workspace.notifications.map((notif) => (
                     <button
@@ -279,7 +307,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                           setActiveModule(notif.actionModule);
                         }
                       }}
-                      className={`w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer ${
+                      className={`w-full px-4 py-3 text-left transition-colors hover:bg-indigo-50/70 dark:hover:bg-indigo-500/10 cursor-pointer ${
                         notif.read ? 'opacity-70' : ''
                       }`}
                     >
@@ -288,7 +316,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                           {notif.title}
                         </p>
                         {!notif.read ? (
-                          <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400 shrink-0">
+                          <span className="text-[11px] font-semibold text-indigo-600 dark:text-cyan-300 shrink-0">
                             New
                           </span>
                         ) : null}
@@ -318,21 +346,21 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
             }}
             aria-label="Open profile menu"
             aria-expanded={profileMenuOpen}
-            className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-xl hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 transition-colors cursor-pointer min-h-[42px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#0B132B] dark:bg-blue-600 text-white font-display text-xs font-semibold flex items-center justify-center shrink-0">
-              {initials}
-            </span>
+            <UserAvatar
+              name={displayName}
+              avatarUrl={studentProfile.avatarUrl}
+              size="sm"
+            />
             <span className="hidden sm:block text-left min-w-0 max-w-[140px]">
               <span className="block text-xs font-semibold text-[#0B132B] dark:text-slate-100 truncate">
-                {studentProfile.onboardingCompleted
-                  ? studentProfile.name
-                  : 'My Profile'}
+                {displayName}
               </span>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <span className="block text-[11px] text-slate-500 dark:text-indigo-200/70 truncate">
                 {studentProfile.onboardingCompleted
                   ? studentProfile.academicYear || 'Student'
-                  : 'Not set up yet'}
+                  : authUser?.email || 'Student Account'}
               </span>
             </span>
             <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -342,19 +370,22 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
             <div
               role="menu"
               aria-label="Profile options"
-              className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-40"
+              className="absolute right-0 mt-2 w-64 bg-[#F9FAFF]/98 dark:bg-[#0C1329] border border-indigo-200/90 dark:border-indigo-400/25 rounded-2xl shadow-[0_16px_40px_-16px_rgba(79,70,229,0.28)] overflow-hidden z-40"
             >
-              <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                <p className="text-sm font-semibold text-[#0B132B] dark:text-white truncate">
-                  {studentProfile.onboardingCompleted
-                    ? studentProfile.name
-                    : 'Student Account'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                  {studentProfile.onboardingCompleted
-                    ? studentProfile.college
-                    : 'Add your details anytime'}
-                </p>
+              <div className="px-4 py-3.5 border-b border-indigo-100/80 dark:border-indigo-400/15 flex items-center gap-3">
+                <UserAvatar
+                  name={displayName}
+                  avatarUrl={studentProfile.avatarUrl}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0B132B] dark:text-white truncate">
+                    {displayName}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    {authUser?.email || studentProfile.college || 'Student Account'}
+                  </p>
+                </div>
               </div>
               <div className="p-1.5 space-y-0.5">
                 <button
@@ -364,12 +395,12 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                     setProfileMenuOpen(false);
                     openOnboarding();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 rounded-xl transition-colors cursor-pointer"
                 >
-                  <UserPen className="w-4 h-4 text-slate-400" />
+                  <UserPen className="w-4 h-4 text-indigo-500 dark:text-cyan-300" />
                   <span>
                     {studentProfile.onboardingCompleted
-                      ? 'Edit My Profile'
+                      ? 'Edit My Profile & Photo'
                       : 'Complete My Profile'}
                   </span>
                 </button>
@@ -378,24 +409,37 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                   role="menuitem"
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    setActiveModule('settings');
+                    setActiveModule('saved');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 rounded-xl transition-colors cursor-pointer"
                 >
-                  <Settings className="w-4 h-4 text-slate-400" />
-                  <span>Settings</span>
+                  <Bookmark className="w-4 h-4 text-indigo-500 dark:text-cyan-300" />
+                  <span>Saved Items</span>
                 </button>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    void resetWorkspaceData();
+                    setActiveModule('settings');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 rounded-xl transition-colors cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Start Fresh</span>
+                  <Settings className="w-4 h-4 text-indigo-500 dark:text-cyan-300" />
+                  <span>Settings</span>
+                </button>
+                <div className="my-1 border-t border-indigo-100/80 dark:border-indigo-400/15" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    void logoutAccount();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Log Out</span>
                 </button>
               </div>
             </div>

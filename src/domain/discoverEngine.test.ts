@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_CAREER_DOMAINS, CAREER_CATALOG } from '../data/careerCatalog';
+import {
+  ALL_CAREER_DOMAINS,
+  BROAD_CAREER_CATEGORIES,
+  CAREER_CATALOG,
+  getCareersByBroadCategory,
+} from '../data/careerCatalog';
 import { createInitialWorkspace } from '../services/seedData';
 import type { StudentProfileInput } from '../types/domain';
 import {
@@ -18,23 +23,33 @@ import {
   transferSkillGapsToWorkspace,
 } from './discoverEngine';
 
-test('career catalog covers all 8 required domains and 34 distinct structured careers', () => {
-  assert.equal(ALL_CAREER_DOMAINS.length, 8);
-  assert.equal(CAREER_CATALOG.length, 34);
+test('career catalog covers all 8 broad multi-stream categories, 15 domains, and 60 distinct careers', () => {
+  assert.equal(BROAD_CAREER_CATEGORIES.length, 8);
+  assert.equal(ALL_CAREER_DOMAINS.length, 15);
+  assert.equal(CAREER_CATALOG.length, 60);
 
   const ids = new Set(CAREER_CATALOG.map((c) => c.id));
   assert.equal(ids.size, CAREER_CATALOG.length);
 
+  for (const cat of BROAD_CAREER_CATEGORIES) {
+    const careersInCat = getCareersByBroadCategory(cat.id);
+    assert.ok(
+      careersInCat.length >= 2,
+      `Expected at least 2 careers in broad category ${cat.id}, got ${careersInCat.length}`
+    );
+  }
+
   for (const domain of ALL_CAREER_DOMAINS) {
     const count = CAREER_CATALOG.filter((c) => c.domain === domain).length;
-    assert.ok(count >= 3, `Expected at least 3 careers in ${domain}, got ${count}`);
+    assert.ok(count >= 2, `Expected at least 2 careers in ${domain}, got ${count}`);
   }
 
   for (const career of CAREER_CATALOG) {
-    assert.ok(career.requiredTechnicalSkills.length >= 5);
+    assert.ok(career.requiredTechnicalSkills.length >= 4);
     assert.ok(career.requiredSoftSkills.length >= 3);
     assert.ok(career.suggestedBeginnerProjects.length >= 2);
     assert.ok(career.careerProgression.length >= 4);
+    assert.ok(career.broadCategory, `Missing broadCategory on ${career.id}`);
     assert.equal(
       career.marketContext.datasetLabel,
       'Curated CareerOS Reference Dataset (Non-Live Estimate)'
@@ -55,13 +70,67 @@ test('scoring weights sum to 100% exactly (35/25/15/15/10)', () => {
 test('incomplete profile clearly communicates low confidence and illustrative baseline', () => {
   const initial = createInitialWorkspace();
   const evaluations = evaluateAllCareers(initial.studentProfile, initial.skills);
-  assert.equal(evaluations.length, 34);
+  assert.equal(evaluations.length, CAREER_CATALOG.length);
   assert.equal(evaluations[0].isIllustrativeBaseline, true);
   assert.equal(evaluations[0].confidenceLevel, 'Low');
 });
 
-test('compatibility engine evaluates non-SWE domains fairly without default bias', () => {
+test('compatibility engine evaluates multi-stream & non-SWE domains fairly without default bias', () => {
   const initial = createInitialWorkspace();
+
+  // Class 10 Biology / Healthcare student
+  const medInput: StudentProfileInput = {
+    name: 'Ananya Nair',
+    college: 'National Public School',
+    degree: 'Class 10 (Biology & Science)',
+    academicYear: 'High School (Class 9–10)',
+    currentSkills: ['Biology', 'Chemistry', 'First Aid Basics', 'Communication'],
+    interests: ['Medicine', 'Human Biology', 'Helping Patients', 'Public Health'],
+    preferredCareerDomains: ['Medicine & Healthcare'],
+    careerGoals: 'I want to explore becoming a Doctor or Physician helping patients in hospitals.',
+    preferredLearningStyle: 'Structured Video & Courses',
+    availableStudyHoursPerWeek: 8,
+    location: 'Kochi, India',
+  };
+  const medWorkspace = syncProfileIntoWorkspace(initial, medInput);
+  const medEvals = evaluateAllCareers(medWorkspace.studentProfile, medWorkspace.skills);
+  assert.equal(medEvals[0].career.domain, 'Medicine & Healthcare');
+
+  // Commerce & Finance student
+  const comInput: StudentProfileInput = {
+    name: 'Kabir Malhotra',
+    college: 'Delhi Public School',
+    degree: 'Class 12 (Commerce & Economics)',
+    academicYear: 'High School (Class 11–12)',
+    currentSkills: ['Accounting', 'Excel', 'Financial Statements', 'Taxation Basics'],
+    interests: ['Accounting', 'Business', 'Finance', 'Auditing'],
+    preferredCareerDomains: ['Commerce, Finance & Business'],
+    careerGoals: 'Prepare for Chartered Accountant or Financial Analyst work helping businesses manage finances.',
+    preferredLearningStyle: 'Interactive Reading & Docs',
+    availableStudyHoursPerWeek: 10,
+    location: 'New Delhi, India',
+  };
+  const comWorkspace = syncProfileIntoWorkspace(initial, comInput);
+  const comEvals = evaluateAllCareers(comWorkspace.studentProfile, comWorkspace.skills);
+  assert.equal(comEvals[0].career.domain, 'Commerce, Finance & Business');
+
+  // Arts, Humanities & Law student
+  const lawInput: StudentProfileInput = {
+    name: 'Meera Iyer',
+    college: 'St. Xavier College',
+    degree: 'B.A. Political Science & Legal Studies',
+    academicYear: 'Sophomore (Year 2)',
+    currentSkills: ['Legal Research', 'Debate', 'Persuasive Writing', 'Critical Analysis'],
+    interests: ['Law', 'Constitutional Rights', 'Public Policy', 'Debate'],
+    preferredCareerDomains: ['Arts, Humanities & Law'],
+    careerGoals: 'Become a Lawyer or Legal Advisor representing people and analyzing policy.',
+    preferredLearningStyle: 'Interactive Reading & Docs',
+    availableStudyHoursPerWeek: 12,
+    location: 'Mumbai, India',
+  };
+  const lawWorkspace = syncProfileIntoWorkspace(initial, lawInput);
+  const lawEvals = evaluateAllCareers(lawWorkspace.studentProfile, lawWorkspace.skills);
+  assert.equal(lawEvals[0].career.domain, 'Arts, Humanities & Law');
 
   // UX / Product Design student
   const uxInput: StudentProfileInput = {
@@ -125,9 +194,32 @@ test('compatibility engine evaluates non-SWE domains fairly without default bias
   assert.equal(finEvals[0].career.domain, 'FinTech & Quantitative');
 });
 
-test('filterAndSortEvaluations filters by search, domain, skill, saved list and sorts cleanly', () => {
+test('filterAndSortEvaluations filters by broadCategory, subArea, search, domain, skill, saved list and sorts cleanly', () => {
   const initial = createInitialWorkspace();
   const evals = evaluateAllCareers(initial.studentProfile, initial.skills);
+
+  const healthcareOnly = filterAndSortEvaluations(evals, {
+    search: '',
+    domain: 'All',
+    broadCategory: 'healthcare',
+    skillQuery: '',
+    sortBy: 'compatibility',
+    savedCareerIds: [],
+  });
+  assert.ok(healthcareOnly.length >= 3);
+  assert.ok(healthcareOnly.every((e) => e.career.broadCategory === 'healthcare'));
+
+  const coreMechanical = filterAndSortEvaluations(evals, {
+    search: '',
+    domain: 'All',
+    broadCategory: 'engineering',
+    subArea: 'Mechanical Engineering',
+    skillQuery: '',
+    sortBy: 'title',
+    savedCareerIds: [],
+  });
+  assert.ok(coreMechanical.length >= 1);
+  assert.ok(coreMechanical.every((e) => e.career.subArea === 'Mechanical Engineering'));
 
   const cloudOnly = filterAndSortEvaluations(evals, {
     search: '',

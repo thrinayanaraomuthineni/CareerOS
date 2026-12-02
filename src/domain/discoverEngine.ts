@@ -2,8 +2,10 @@ import {
   ALL_CAREER_DOMAINS,
   CAREER_CATALOG,
   getCareerById,
+  inferBroadCategoryFromDomain,
 } from '../data/careerCatalog';
 import type {
+  BroadCareerCategoryId,
   CareerCatalogEntry,
   CareerCompatibilityEvaluation,
   CareerDomainName,
@@ -281,7 +283,18 @@ function scoreAcademicAlignment(
 ): number {
   const degreeLower = profile.degree.trim().toLowerCase();
   if (!degreeLower) {
-    return 40; // neutral baseline when degree is missing
+    return 45; // neutral baseline when grade/degree is missing
+  }
+
+  // Class 9-10 students have not specialized yet — keep academic alignment open and fair across all streams!
+  if (
+    profile.academicYear === 'High School (Class 9–10)' ||
+    /(class\s*9|class\s*10|grade\s*9|grade\s*10|high school)/.test(degreeLower)
+  ) {
+    const subjectHintMatch = (career.usefulSubjects ?? []).some((subj) =>
+      degreeLower.includes(subj.toLowerCase().split(' ')[0])
+    );
+    return subjectHintMatch ? 78 : 68;
   }
 
   let score = 45; // transferable degree baseline
@@ -565,6 +578,12 @@ export interface DomainSummaryMetric {
 }
 
 const SHORT_DOMAIN_LABELS: Record<CareerDomainName, string> = {
+  'Science & Research': 'Science',
+  'Medicine & Healthcare': 'Healthcare',
+  'Commerce, Finance & Business': 'Commerce',
+  'Arts, Humanities & Law': 'Arts & Law',
+  'Design & Creative Fields': 'Design',
+  'Civil & Core Engineering': 'Core Eng',
   'Software Engineering': 'Software Eng',
   'AI & Machine Learning': 'AI & ML',
   'Data Science & Analytics': 'Data & Analytics',
@@ -573,6 +592,7 @@ const SHORT_DOMAIN_LABELS: Record<CareerDomainName, string> = {
   Cybersecurity: 'Cybersecurity',
   'UX & Product Design': 'UX & Design',
   'FinTech & Quantitative': 'FinTech & Quant',
+  'Media, Education & Vocational': 'Media & Skills',
 };
 
 export function summarizeDomains(
@@ -607,6 +627,8 @@ export type DiscoverSortBy =
 export interface DiscoverFilterOptions {
   search: string;
   domain: 'All' | 'Saved' | CareerDomainName;
+  broadCategory?: BroadCareerCategoryId | 'All';
+  subArea?: string | 'All';
   skillQuery: string;
   sortBy: DiscoverSortBy;
   savedCareerIds: string[];
@@ -632,11 +654,27 @@ export function filterAndSortEvaluations(
       return false;
     }
 
+    if (options.broadCategory && options.broadCategory !== 'All') {
+      const resolved =
+        item.career.broadCategory ??
+        inferBroadCategoryFromDomain(item.career.domain).broadCategory;
+      if (resolved !== options.broadCategory) return false;
+    }
+
+    if (options.subArea && options.subArea !== 'All') {
+      const resolvedSub =
+        item.career.subArea ??
+        inferBroadCategoryFromDomain(item.career.domain).subArea;
+      if (resolvedSub !== options.subArea) return false;
+    }
+
     if (q) {
       const searchable = [
         item.career.title,
         item.career.domain,
+        item.career.subArea ?? '',
         item.career.shortDescription,
+        ...(item.career.usefulSubjects ?? []),
         ...item.career.requiredTechnicalSkills.map((s) => s.name),
       ]
         .join(' ')
@@ -859,13 +897,41 @@ export function selectPrimaryCareerInWorkspace(
     updatedAt: nowIso,
   };
 
-  const updatedRoadmap = buildPersonalizedRoadmapForCareer(
-    career,
-    withGaps.studentProfile,
-    withGaps.skills,
-    primaryGoal.id,
-    nowIso
-  );
+  // Archive previous personalized roadmap before switching careers so completed tasks are never lost
+  const nextArchivedRoadmaps = { ...(withGaps.archivedRoadmaps ?? {}) };
+  const previousCareerId = withGaps.roadmap.targetCareerId;
+  if (
+    previousCareerId &&
+    previousCareerId !== career.id &&
+    withGaps.roadmap.isPersonalized &&
+    withGaps.roadmap.milestones.length > 0
+  ) {
+    nextArchivedRoadmaps[previousCareerId] = {
+      ...withGaps.roadmap,
+      updatedAt: nowIso,
+    };
+  }
+
+  const archivedForTarget = nextArchivedRoadmaps[career.id];
+  const updatedRoadmap =
+    archivedForTarget && archivedForTarget.milestones.length > 0
+      ? {
+          ...archivedForTarget,
+          goalId: primaryGoal.id,
+          updatedAt: nowIso,
+        }
+      : buildPersonalizedRoadmapForCareer(
+          career,
+          withGaps.studentProfile,
+          withGaps.skills,
+          primaryGoal.id,
+          nowIso
+        );
+
+  const restoredNotice =
+    archivedForTarget && archivedForTarget.completionPercent > 0
+      ? `Restored your saved ${career.title} roadmap (${archivedForTarget.completionPercent}% complete).`
+      : `Created your personalized 5-stage Roadmap, Learn skill plan, and beginner Build project ideas for ${career.title}.`;
 
   const updatedProfessionalProfile = {
     ...withGaps.professionalProfile,
@@ -888,7 +954,7 @@ export function selectPrimaryCareerInWorkspace(
     studentId: withGaps.studentProfile.id,
     category: 'discover' as const,
     title: `Chose ${career.title} as your career goal`,
-    detail: `Created your 6-step Roadmap, Learn skill plan, and beginner Build project ideas for ${career.title}.`,
+    detail: restoredNotice,
     timestamp: nowIso,
   };
 
@@ -903,6 +969,7 @@ export function selectPrimaryCareerInWorkspace(
     },
     careerGoals: [primaryGoal, ...withGaps.careerGoals.slice(1)],
     roadmap: updatedRoadmap,
+    archivedRoadmaps: nextArchivedRoadmaps,
     professionalProfile: updatedProfessionalProfile,
     discoveryState: {
       ...currentDiscover,

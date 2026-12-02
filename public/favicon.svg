@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1230"/>
+      <stop offset="52%" stop-color="#27328E"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="12" y1="14" x2="52" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <ellipse cx="32" cy="32" rx="22" ry="11.5" transform="rotate(-28 32 32)" stroke="url(#orbit)" stroke-width="2.2" stroke-opacity="0.9"/>
+  <circle cx="32" cy="32" r="18.5" stroke="#93C5FD" stroke-width="1.2" stroke-opacity="0.28" stroke-dasharray="4 4"/>
+  <path d="M32 14L35.4 26.8L48 30.5L35.4 34.2L32 47L28.6 34.2L16 30.5L28.6 26.8L32 14Z" fill="#FFFFFF"/>
+  <circle cx="49" cy="21" r="3" fill="#38BDF8"/>
+  <circle cx="17" cy="43" r="2.2" fill="#C084FC"/>
+</svg>

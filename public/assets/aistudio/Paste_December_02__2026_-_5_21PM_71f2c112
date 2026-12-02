@@ -1,0 +1,949 @@
+# CAREEROS — FINAL PRODUCT TRANSFORMATION
+## Galaxy-Inspired Career Universe | Complete UI/UX Redesign, Career Constellation, Authentication, Personalisation and Functionality
+
+You are working on my EXISTING CareerOS application.
+
+This is the final comprehensive refinement and product transformation of CareerOS.
+
+I do NOT want a new application. I want the existing application transformed into a polished, distinctive, fully functional career exploration platform with a beautiful galaxy-inspired identity.
+
+First inspect the complete existing codebase, architecture, components, routing, database, authentication, state management, styling, API integrations and current functionality.
+
+Understand what is already implemented before changing anything.
+
+IMPORTANT NON-NEGOTIABLE RULES:
+
+- Do not rebuild the application from scratch.
+- Do not delete existing working features.
+- Do not reset existing student profiles, saved careers, projects, roadmap tasks, learning progress or user data.
+- Do not replace working functionality with mockups or static demonstrations.
+- Do not introduce disconnected data stores.
+- Do not break the existing Career Assistant integration.
+- Do not expose API keys or credentials.
+- Do not copy another participant's website, layout, wording, colours, illustrations, animations or distinctive design.
+- Create a completely original CareerOS visual identity.
+- Implement actual code changes, not merely a design proposal.
+
+The result must feel like a premium, interactive, welcoming career universe.
+
+# 1. THE COMPLETE GALAXY DESIGN LANGUAGE
+
+This is the central visual direction for the entire application.
+
+The complete CareerOS experience should have a sophisticated space, galaxy and universe-inspired aesthetic.
+
+It must feel elegant, immersive, modern and slightly futuristic.
+
+It must NOT look childish, cartoonish, excessively decorative or like a generic space game.
+
+## Dark theme — Midnight Galaxy
+
+Use a coordinated palette of:
+
+- Deep midnight navy.
+- Almost-black backgrounds.
+- Deep indigo.
+- Rich purple.
+- Muted violet.
+- Electric blue accents.
+- Soft cyan highlights.
+- Subtle grey surfaces.
+- Gentle purple and blue glows.
+
+Create depth through layered backgrounds, subtle gradients, translucent surfaces, delicate borders and controlled lighting.
+
+Avoid making every card the same shade of black.
+
+## Light theme — Aurora Galaxy
+
+The light theme must be designed with equal attention and visual quality.
+
+Use:
+
+- Clean white.
+- Very light blue.
+- Pale lavender.
+- Soft purple gradients.
+- Light indigo accents.
+- Deep navy typography.
+- Subtle blue and violet shadows.
+- Light translucent surfaces.
+
+The light theme must NOT simply be a white background with blue buttons.
+
+It must retain the galaxy identity through soft gradients, subtle orbit illustrations, floating visuals, attractive cards and elegant typography.
+
+Both themes must feel like two versions of the same premium product.
+
+## Theme switching
+
+- Make the theme toggle functional across the entire application.
+- Every component must adapt to the selected theme.
+- Inputs, dropdowns, navigation, cards, dialogs, profile screens, modals and chat windows must all use appropriate theme colours.
+- Save the user's theme preference across refreshes using the existing persistence mechanism.
+- Use smooth transitions without flashing or unreadable intermediate states.
+- Ensure the correct theme icon is displayed.
+
+# 2. FLOATING CAREER-THEMED VISUALS — EXTREMELY IMPORTANT
+
+I specifically want subtle floating illustrations and animated career-related icons throughout the experience.
+
+This is not optional.
+
+The current application is too static. I want the visual environment to feel alive.
+
+Create a sophisticated galaxy atmosphere with small, delicate, semi-transparent floating illustrations.
+
+## Career-specific floating visuals
+
+Use the following visual associations:
+
+**Science**
+- Atom.
+- Molecule.
+- Microscope.
+- Scientific flask.
+- Beaker.
+- Scientific symbols.
+
+**Research**
+- Test tubes.
+- Microscope.
+- Laboratory flask.
+- Magnifying glass.
+- Research-related symbols.
+
+**Medicine**
+- Medical cross.
+- Medicine capsule.
+- Stethoscope.
+- Medical equipment.
+
+**Healthcare**
+- Heartbeat line.
+- Heart icon.
+- Medical symbols.
+- Healthcare-related equipment.
+
+**Arts**
+- Colour palette.
+- Paintbrush.
+- Pencil.
+- Creative shapes.
+
+**Humanities**
+- Human figure.
+- Books.
+- Historical and cultural symbols.
+- Globe.
+
+**Law**
+- Scales of justice.
+- Gavel.
+- Legal book.
+
+**Public services**
+- Government building.
+- Public service symbols.
+- Civic and community-related illustrations.
+
+**Technology and computer science**
+- Monitor.
+- CPU.
+- Keyboard.
+- Mouse.
+- Laptop.
+- Circuit board.
+- Code symbols.
+
+**Engineering and civil engineering**
+- Mechanical gear.
+- Ruler.
+- Compass.
+- Blueprint.
+- Building outline.
+- Bridge.
+- Construction tools.
+
+**Commerce and finance**
+- Calculator.
+- Briefcase.
+- Financial chart.
+- Coins.
+
+**Media and communication**
+- Microphone.
+- Camera.
+- Headphones.
+- Communication symbols.
+
+**Vocational and skill-based careers**
+- Creative tools.
+- Music symbols.
+- Craft tools.
+- Practical skill-related illustrations.
+
+## Animation and visual treatment
+
+- Place these illustrations around the homepage hero and selected background areas.
+- Add slow floating motion, gentle orbital movement, slight rotation and subtle glowing effects.
+- Some elements may gently fade in and out.
+- Use different sizes, depths and movement speeds.
+- Make them appear to float naturally in a galaxy environment.
+- Use subtle SVG illustrations or lightweight icon components.
+- Ensure they remain visible enough to recognise but never compete with the main content.
+- Keep the primary interface content sharp, readable and in the foreground.
+- Use low-opacity background layers.
+- Do not put random icons everywhere.
+- Avoid clutter and excessive particle effects.
+- Keep performance smooth.
+- Respect reduced-motion preferences.
+
+The floating elements should feel like delicate career objects drifting through a universe.
+
+Do not simply add static emoji to ordinary cards.
+
+# 3. ORIGINAL CAREEROS BRANDING AND LOGO
+
+Create a distinctive CareerOS logo.
+
+The current logo is generic and does not establish a memorable identity.
+
+Develop an original logo concept combining:
+
+- A career journey.
+- An orbit or constellation.
+- A central guiding point.
+- A subtle upward or forward movement.
+
+The logo should be simple, memorable and professional.
+
+Use an original SVG or CSS-based design where appropriate.
+
+Create:
+- Full logo with CareerOS wordmark.
+- Compact icon for navigation.
+- Suitable favicon.
+- Versions that remain visible in both themes.
+
+Do not use a generic upward-arrow icon or an ordinary pre-made logo as the complete identity.
+
+Keep the existing product name:
+
+**CareerOS**
+
+Brand tagline:
+
+**Your Future, Engineered.**
+
+# 4. REDESIGN THE HOMEPAGE / OVERVIEW
+
+The current homepage is too ordinary and dashboard-like.
+
+Give it a strong, artistic, memorable visual hierarchy.
+
+## Main hero
+
+Use:
+
+**CareerOS**
+
+**Your Future, Engineered.**
+
+Main heading:
+
+"Your future is a universe of possibilities."
+
+Supporting description:
+
+"Discover what excites you, explore the paths ahead, build your skills and turn your ambitions into opportunities."
+
+Create a large, beautiful hero composition with:
+
+- Large display typography.
+- Strong spacing.
+- Layered galaxy gradients.
+- Floating career-themed illustrations.
+- Subtle orbital graphics.
+- A central visual focal point.
+- Clear primary and secondary actions.
+
+Primary action: "Explore Careers"
+
+Secondary action: "View My Journey"
+
+Do not make the heading small or bury it inside ordinary dashboard content.
+
+## Overview sections
+
+Arrange the page with a clear visual hierarchy:
+
+1. Hero and brand identity.
+2. My Career Journey.
+3. My Career Goal.
+4. Career Constellation preview.
+5. My Progress.
+6. My Next Step.
+7. Useful shortcuts to Learn, Build and Career Launchpad.
+
+Do not overload the first screen with unnecessary statistics or repeated information.
+
+Make the overview feel like the student's personal career universe.
+
+# 5. CAREER CONSTELLATION — SIGNATURE CAREEROS FEATURE
+
+IMPORTANT: Replace the previously requested progress tree visual with Career Constellation.
+
+I no longer want the tree as the main progress visual.
+
+Career Constellation should become one of the most distinctive features of CareerOS.
+
+## Core concept
+
+Create an interactive visual map of career possibilities.
+
+Represent career areas, individual careers and specialisations as planets, stars or connected celestial objects.
+
+Use orbital paths and constellation lines to show relationships between careers.
+
+This must be an actual interactive career exploration feature, not just a decorative galaxy illustration.
+
+## Visual structure
+
+- Broad career categories act as larger celestial hubs.
+- Individual careers appear as smaller planets around their category.
+- Specialisations appear as connected nodes or orbiting planets.
+- Related careers are connected through visible pathways.
+- Use subtle animations, glowing connection lines and gentle orbital movement.
+- Selected careers should become visually prominent.
+- Maintain readable labels and intuitive navigation.
+
+## Example structure
+
+Science & Research:
+- Biology.
+- Chemistry.
+- Physics.
+- Biotechnology.
+- Microbiology.
+- Genetics.
+- Environmental Science.
+- Research Science.
+- Neuroscience.
+- Astrophysics.
+
+Medicine & Healthcare:
+- General Physician.
+- Surgeon.
+- Pediatrician.
+- Cardiologist.
+- Neurologist.
+- Dermatologist.
+- Psychiatrist.
+- Clinical Psychologist.
+- Radiologist.
+- Dentist.
+- Physiotherapist.
+- Pharmacist.
+- Veterinarian.
+
+Surgeon should connect to specialisations such as:
+- General Surgery.
+- Neurosurgery.
+- Cardiothoracic Surgery.
+- Orthopedic Surgery.
+- Vascular Surgery.
+
+Technology:
+- Software Development.
+- Artificial Intelligence.
+- Data Science.
+- Cybersecurity.
+- Cloud Computing.
+- Robotics.
+- UI/UX Design.
+
+Engineering:
+- Civil.
+- Mechanical.
+- Electrical.
+- Electronics.
+- Aerospace.
+- Chemical.
+- Biomedical.
+- Environmental.
+
+Commerce and Business:
+- Accounting.
+- Finance.
+- Investment Banking.
+- Business Analysis.
+- Economics.
+- Marketing.
+- Product Management.
+- Entrepreneurship.
+
+Also include Arts, Humanities, Law, Design, Education, Social Sciences, Media, Public Services and Vocational Careers.
+
+This is a starting structure, not a maximum catalogue.
+
+## Interactions
+
+Students must be able to:
+
+- Click a category planet to explore its careers.
+- Click a career planet to view its details.
+- Explore related careers.
+- Discover specialisations.
+- Save careers.
+- Compare career possibilities.
+- Select a career as their current goal.
+- Return to the constellation without losing their position.
+
+Add useful search and filters.
+
+For mobile, adapt the constellation into an intuitive interactive experience rather than squeezing the desktop map onto a narrow screen. Use zoom, pan, category selection or a mobile-friendly connected layout as appropriate.
+
+Do not make the constellation so complicated that students cannot understand it.
+
+The purpose is to make career exploration visually exciting and easy.
+
+# 6. ROADMAP — SIMPLIFIED AND CONNECTED TO THE CONSTELLATION
+
+Preserve the existing roadmap functionality.
+
+Use five simple stages:
+
+1. Understand the Career.
+2. Learn the Basics.
+3. Practise Important Skills.
+4. Complete a Practical Project.
+5. Explore Opportunities.
+
+Requirements:
+
+- Keep tasks career-specific.
+- Adapt the roadmap to education level.
+- Show only two or three essential tasks initially.
+- Place optional detail and resources inside expandable sections.
+- Remove arbitrary durations and invented study-hour estimates.
+- Avoid unnecessary technical jargon.
+- Use clear, beginner-friendly language.
+- Allow students to complete tasks at their own pace.
+- Persist task progress.
+- Update the student's overall progress correctly.
+
+When a student changes their selected career through Career Constellation, update the roadmap appropriately.
+
+Do not silently erase previously completed work. Preserve or archive previous career progress where supported by the existing data model.
+
+# 7. RESUME BUILDER — KEEP AND PRESERVE
+
+The Resume Builder is an important feature and must remain.
+
+Keep it inside Career Launchpad.
+
+It must:
+- Use saved student profile information.
+- Import education, skills, completed projects, achievements and experience where available.
+- Allow students to edit missing information.
+- Support students with no work experience.
+- Include suitable academic projects, extracurriculars and certifications.
+- Offer a small selection of clean ATS-friendly templates.
+- Preview and edit the resume.
+- Allow properly formatted PDF downloads.
+- Never invent achievements, work experience, qualifications or certificates.
+- Save the resume data and allow future updates.
+
+Do not replace it with a basic text generator.
+
+# 8. INTERVIEW PRACTICE STUDIO — ADD AS ANOTHER CAREEROS FEATURE
+
+Add a dedicated Interview Practice Studio inside Career Launchpad.
+
+This should complement the Resume Builder and Career Constellation.
+
+## How it works
+
+Students select:
+- Their career or professional domain.
+- Their education level.
+- Interview type or difficulty where appropriate.
+
+Generate relevant practice questions based on their selection.
+
+Examples:
+
+- Product Management: prioritisation, product thinking, user problems and case scenarios.
+- Software Engineering: programming concepts, problem-solving and technical fundamentals.
+- Psychology: foundational concepts, ethical reasoning and scenario-based questions.
+- Commerce and Finance: accounting, business reasoning and financial concepts.
+- Design: creative problem-solving, design decisions and portfolio discussions.
+- Medicine: appropriate educational knowledge and general reasoning questions, not clinical licensing assessments.
+
+## Practice experience
+
+- Display one question at a time.
+- Allow the student to type or select an answer, depending on question type.
+- Give feedback after submission.
+- Explain what was done well.
+- Explain what could be improved.
+- Provide a model answer or useful guidance.
+- Show a score only when an objective or clearly defined evaluation method supports it.
+- For subjective answers, label scores as indicative feedback, not an objective measure of ability.
+- Allow the student to practise another question.
+- Keep feedback supportive and beginner-friendly.
+
+Use the actual AI service where available.
+
+If AI is unavailable, show a clear error message. Do not pretend to have generated AI feedback.
+
+Keep this experience simple, useful and visually attractive.
+
+# 9. CAREER ASSISTANT — PRESERVE AND VERIFY
+
+The Career Assistant must remain fully functional.
+
+I have already sent a separate bug-fix prompt for its non-responsive behaviour.
+
+Do not overwrite or break that work.
+
+Verify:
+- Real Gemini-generated responses.
+- Conversation context.
+- Follow-up questions.
+- Student profile awareness.
+- Career-specific answers.
+- Roadmap and project awareness.
+- Clear error handling.
+- No endless "Thinking..." state.
+
+Keep API keys server-side.
+
+Do not replace the AI assistant with static or hardcoded responses.
+
+# 10. AUTHENTICATION — REMOVE START FRESH AND IMPLEMENT LOGIN/LOGOUT
+
+The current profile and settings contain an option called "Start Fresh".
+
+I do NOT want this as a prominent user-facing option.
+
+It is confusing and risks students losing their saved information.
+
+## Remove the Start Fresh option
+
+- Remove "Start Fresh" from the profile menu and ordinary settings interface.
+- Do not clear student data as part of ordinary logout.
+- Do not reset the user's roadmap, career goals, saved careers, projects, resume or learning progress when logging out.
+- Do not expose destructive reset functionality as an ordinary action.
+
+If a genuine account deletion or data-reset feature is supported, it must be clearly separated, require confirmation and explain its consequences. It is not needed in the normal profile menu.
+
+## Implement proper authentication
+
+The application must have:
+
+- Login page.
+- Sign-up or account creation page where supported.
+- Logout action inside the profile menu.
+- A way to return to login after logging out.
+- Appropriate authenticated and unauthenticated states.
+- Secure session handling.
+- Persistent user accounts.
+- Data isolation between different users.
+
+When a user logs out:
+- End their authenticated session.
+- Keep their saved data in the account's persistent storage.
+- Return them to the login screen.
+- Do not delete their data.
+
+When the user logs in again:
+- Load their existing profile.
+- Restore their saved career goal.
+- Restore roadmap progress.
+- Restore completed learning activities.
+- Restore projects and portfolio.
+- Restore saved careers.
+- Restore resume information and preferences.
+
+A new user should receive a clean onboarding experience.
+
+## Important implementation rule
+
+Inspect the existing Firebase or other authentication setup first.
+
+Use the existing provider and data architecture where possible.
+
+Do not create fake login or logout buttons that only change the screen.
+
+Do not claim authentication is secure or persistent unless it actually works.
+
+If credentials, provider configuration, authorised domains or deployment settings are missing, identify the exact missing configuration and explain it clearly rather than implementing a fake authentication system.
+
+# 11. PROFILE — ADD PROFILE PICTURE UPLOAD
+
+Improve the student profile.
+
+Include:
+
+- Profile picture upload.
+- Profile picture preview.
+- Replace picture.
+- Remove picture.
+- Name.
+- Email.
+- Education level.
+- Interests.
+- Selected career.
+- Skills.
+- Saved information and relevant preferences.
+
+The user should be able to upload a real profile picture.
+
+Requirements:
+- Use the existing storage provider where available.
+- Validate file type and file size.
+- Show a preview before saving.
+- Handle upload errors.
+- Persist the image reference to the user's profile.
+- Display the picture in the top navigation and profile area.
+- Use a tasteful default avatar when no image is uploaded.
+
+Do not store large image files directly in an inappropriate database field.
+
+# 12. PROFILE COMPLETION REMINDERS
+
+Currently, the application repeatedly displays warnings about completing the profile.
+
+I do not want the same warning to appear on every page or every visit.
+
+Implement sensible reminder behaviour:
+
+- Show a profile-completion invitation when genuinely needed.
+- Allow the user to dismiss it.
+- Do not repeatedly show the same warning after dismissal.
+- Provide a way to reopen profile completion from the profile area.
+- Use actual profile completion information.
+- Do not fabricate profile details.
+
+The application should encourage profile completion without irritating the user.
+
+# 13. SAVED ITEMS — PRESERVE AND MAKE ACCESSIBLE
+
+The existing saved careers feature is working. Preserve it.
+
+Ensure students can easily access their saved items.
+
+Provide a clear saved-items area or accessible navigation entry.
+
+It should support:
+- Saved careers.
+- Saved opportunities where supported.
+- Access to saved items.
+- Opening the original item.
+- Removing an item from saved items.
+- Persistence after refresh and login.
+
+Do not create duplicate saved-item systems.
+
+# 14. DATA MANAGEMENT — KEEP DOWNLOAD MY DATA, REMOVE START FRESH
+
+In Settings, preserve the "Download My Data" option.
+
+It must produce a genuine export of the user's available personal CareerOS data.
+
+Where appropriate, include:
+- Profile information.
+- Career goals.
+- Saved careers.
+- Roadmap progress.
+- Learning progress.
+- Projects.
+- Portfolio details.
+- Resume information.
+- Preferences.
+
+Use a readable export format such as JSON, or another suitable format supported by the existing implementation.
+
+Handle empty data correctly.
+
+Do not expose another user's information.
+
+Remove the ordinary "Start Fresh" action.
+
+# 15. SOUND EFFECTS — ACTUALLY MAKE THEM WORK
+
+Sound settings already show muted and sound-enabled options, but sound is not reliably audible.
+
+I want real, subtle interaction sounds.
+
+Requirements:
+
+- Add a gentle click sound to meaningful buttons and navigation actions.
+- Add a slightly different positive feedback sound for successful actions.
+- Apply sounds consistently across the application.
+- Do not play sounds for typing every character or scrolling.
+- Keep sound muted by default.
+- Allow users to enable and disable it.
+- Persist the sound preference.
+- Avoid overlapping audio.
+- Keep the sounds short, pleasant and professional.
+- Use lightweight local audio assets or Web Audio API synthesis where suitable.
+- Do not rely on unavailable external audio URLs.
+
+Handle browser autoplay restrictions properly. Initialise sound after genuine user interaction.
+
+Test the sound toggle by actually clicking navigation items and buttons.
+
+A sound toggle that only changes its icon is not acceptable.
+
+# 16. FOOTER — IMPORTANT PROJECT BRANDING
+
+Add a professional, complete footer.
+
+The current application is missing proper project identity and institutional recognition.
+
+The footer must include:
+
+**CareerOS**
+
+"Your Future, Engineered."
+
+**ACE Engineering College, Hyderabad**
+
+A short description:
+
+"An AI-powered career exploration platform helping students discover possibilities, build skills and navigate their career journeys."
+
+Add a "Built with" or "Powered by" section.
+
+Important: Inspect the actual codebase, dependencies, integrations and implementation before listing tools.
+
+Include the technologies and services genuinely used in this project, such as relevant frameworks, programming languages, databases, authentication services, APIs and development tools where applicable.
+
+Do NOT list Google AI Studio as a technology credit.
+
+Do NOT invent technologies, integrations or partnerships.
+
+Do NOT include personal developer name or personal contact email in the footer.
+
+The college and project identity should be clearly visible.
+
+## Footer design
+
+- Elegant galaxy-inspired dark footer.
+- Matching light-theme version.
+- Subtle orbital decoration.
+- Good spacing and typography.
+- Responsive mobile layout.
+- Clear navigation links.
+- No tiny, unreadable credits.
+
+The footer must appear at the actual bottom of the page and be reachable by scrolling.
+
+Also include suitable footer branding in the main application without obstructing the dashboard.
+
+# 17. MOBILE AND TABLET EXPERIENCE — REBUILD THE RESPONSIVE LAYOUT PROPERLY
+
+Mobile responsiveness is a major requirement.
+
+I do not want the desktop layout squeezed into a narrow phone screen.
+
+Design mobile layouts intentionally.
+
+## Mobile requirements
+
+- Responsive navigation that works comfortably with touch.
+- A properly designed mobile menu or bottom navigation where appropriate.
+- No overlapping content.
+- No compressed dashboard cards.
+- No tiny unreadable text.
+- No horizontally overflowing sections.
+- Properly sized buttons and touch targets.
+- Inputs must fit the screen.
+- Chat windows must work properly on mobile.
+- Profile menus must remain accessible.
+- Career Constellation must have a dedicated mobile interaction model.
+- Roadmap tasks must be readable and easy to complete.
+- Resume Builder and Interview Practice Studio must work on small screens.
+- Footer must adapt gracefully.
+
+## Tablet requirements
+
+Use an intermediate layout rather than simply stretching the phone layout or shrinking the desktop layout.
+
+Test representative mobile, tablet and desktop widths.
+
+Maintain the same quality and visual identity across all three.
+
+# 18. NAVIGATION AND COMPLETE EXISTING FUNCTIONALITY
+
+Preserve the existing core navigation and functionality:
+
+- Overview.
+- Discover.
+- Roadmap.
+- Learn.
+- Build.
+- Career Launchpad.
+- Settings.
+- My Profile.
+
+Keep Career Launchpad with:
+- Opportunities.
+- Resume Builder.
+- Career Assistant.
+- Interview Practice Studio.
+
+Integrate Career Constellation naturally into the career exploration experience.
+
+Every clickable control must perform its intended action.
+
+Check:
+- Career search.
+- Filters.
+- Career comparison.
+- Career selection.
+- Saved careers.
+- Roadmap checkboxes.
+- Learning progress.
+- Project creation.
+- Portfolio.
+- Opportunity categories.
+- Resume generation and PDF export.
+- Interview questions and feedback.
+- Career Assistant.
+- Profile editing.
+- Profile picture upload.
+- Login and logout.
+- Theme switching.
+- Sound controls.
+- Download My Data.
+- Mobile navigation.
+
+Do not leave dead buttons or decorative controls pretending to be functional.
+
+# 19. TECHNICAL QUALITY, DATA SAFETY AND ACCESSIBILITY
+
+Before implementation, inspect the existing stack and retain it wherever possible.
+
+Requirements:
+
+- Preserve existing working backend and integrations.
+- Reuse existing authentication and storage.
+- Maintain a single consistent source of truth for student information.
+- Keep user data separated by authenticated account.
+- Avoid unnecessary dependencies.
+- Avoid duplicated state.
+- Handle loading and error states.
+- Validate user input.
+- Keep credentials server-side.
+- Do not expose secrets in frontend code or GitHub.
+- Ensure there are no broken imports.
+- Ensure no serious console errors.
+- Maintain accessible keyboard interactions.
+- Ensure readable colour contrast in both themes.
+- Respect reduced-motion preferences.
+- Optimise illustrations and animations.
+- Ensure the application works after refresh.
+
+Do not erase existing user data while changing schemas or migrations.
+
+If any migration is necessary, preserve old data and explain the migration.
+
+# 20. IMPLEMENTATION ORDER
+
+Work carefully in this order:
+
+**Phase 1 — Inspect and protect**
+- Inspect current architecture.
+- Identify working features.
+- Identify current authentication and persistence.
+- Identify Gemini integration status.
+- Identify current responsive behaviour.
+- Protect existing user data.
+
+**Phase 2 — Design system**
+- Create the galaxy colour system.
+- Redesign typography.
+- Create the original CareerOS logo.
+- Implement both themes properly.
+- Add subtle career-themed floating visuals.
+
+**Phase 3 — Main experience**
+- Redesign Overview.
+- Implement Career Constellation.
+- Connect constellation selections to career goals and roadmap.
+- Preserve all existing career exploration functionality.
+
+**Phase 4 — Career Launchpad**
+- Preserve Resume Builder.
+- Add Interview Practice Studio.
+- Preserve the Career Assistant and verify its functionality.
+
+**Phase 5 — Accounts and profile**
+- Remove ordinary Start Fresh options.
+- Implement genuine login and logout.
+- Preserve account data.
+- Add profile picture upload.
+- Improve profile completion reminders.
+- Preserve Download My Data.
+
+**Phase 6 — Sounds and saved data**
+- Implement real sound effects.
+- Verify sound preferences.
+- Verify saved items and access to them.
+- Verify persistence.
+
+**Phase 7 — Footer and responsive layouts**
+- Add the complete ACE Engineering College footer.
+- Add verified technology credits.
+- Optimise mobile, tablet and desktop layouts.
+
+**Phase 8 — Full regression testing**
+Test every existing feature and every newly added feature.
+
+Test both themes.
+
+Test logged-in and logged-out states.
+
+Test data persistence after refresh.
+
+Test separate user accounts if authentication supports them.
+
+Test mobile, tablet and desktop.
+
+Test the actual Career Assistant and Interview Practice Studio.
+
+Do not report success for features that have not been tested.
+
+# FINAL PRODUCT VISION
+
+CareerOS must feel like an interactive universe of career possibilities.
+
+The galaxy theme should be consistent, but tasteful.
+
+Floating career illustrations should make the interface feel alive.
+
+Career Constellation should become a recognisable signature feature.
+
+Resume Builder should produce a useful real-world output.
+
+Interview Practice Studio should help students practise and improve.
+
+The dashboard should feel personal, welcoming and intuitive.
+
+Both light and dark themes must be beautiful.
+
+The mobile experience must be intentionally designed.
+
+The footer must clearly establish ACE Engineering College and the actual technologies used.
+
+Most importantly, all existing and new features must work.
+
+Do not sacrifice functionality for visual effects.
+
+Do not sacrifice visual quality for a generic dashboard layout.
+
+**CareerOS — Your Future, Engineered.**

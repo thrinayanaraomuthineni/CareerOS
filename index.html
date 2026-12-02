@@ -3,18 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CareerOS — Your Career, Engineered.</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>CareerOS — Your Future, Engineered.</title>
     <meta
       name="description"
-      content="CareerOS is a modular career engineering platform for students to align skills, roadmaps, projects, and opportunities toward their target roles."
+      content="An AI-powered career exploration platform helping students discover possibilities, build skills and navigate their career journeys."
     />
-    <meta property="og:title" content="CareerOS — Your Career, Engineered." />
+    <meta property="og:title" content="CareerOS — Your Future, Engineered." />
     <meta
       property="og:description"
-      content="CareerOS is a modular career engineering platform for students to align skills, roadmaps, projects, and opportunities toward their target roles."
+      content="An AI-powered career exploration platform helping students discover possibilities, build skills and navigate their career journeys."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('careeros_theme_v1');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,7 +37,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F8FAFC] text-[#0B132B] antialiased selection:bg-blue-600/15 selection:text-blue-700 dark:bg-[#090E1A] dark:text-slate-100">
+  <body class="bg-[#F5F7FF] text-[#0B132B] antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:bg-[#050816] dark:text-slate-100 dark:selection:bg-cyan-400/20 dark:selection:text-cyan-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

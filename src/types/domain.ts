@@ -5,6 +5,7 @@ export type NavigationModuleId =
   | 'learn'
   | 'build'
   | 'launchpad'
+  | 'saved'
   | 'settings';
 
 export type AcademicYear =
@@ -35,6 +36,8 @@ export type ProficiencyLevel = 'Beginner' | 'Developing' | 'Proficient' | 'Advan
 export interface StudentProfile {
   id: string;
   name: string;
+  email?: string;
+  avatarUrl?: string;
   college: string;
   degree: string;
   academicYear: AcademicYear | '';
@@ -46,8 +49,17 @@ export interface StudentProfile {
   availableStudyHoursPerWeek: number;
   location: string;
   onboardingCompleted: boolean;
+  profileReminderDismissed?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AuthUserAccount {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl?: string;
+  createdAt: string;
 }
 
 export interface StudentProfileInput {
@@ -306,6 +318,18 @@ export interface WeeklyTrajectoryPoint {
   benchmarkHours: number;
 }
 
+export type BroadCareerCategoryId =
+  | 'science'
+  | 'healthcare'
+  | 'commerce'
+  | 'arts'
+  | 'design'
+  | 'engineering'
+  | 'technology'
+  | 'vocational';
+
+export type EducationStage = 'class10' | 'intermediate' | 'college' | 'graduate';
+
 export type CareerDomainName =
   | 'Software Engineering'
   | 'AI & Machine Learning'
@@ -314,7 +338,14 @@ export type CareerDomainName =
   | 'Cloud & DevOps'
   | 'Cybersecurity'
   | 'UX & Product Design'
-  | 'FinTech & Quantitative';
+  | 'FinTech & Quantitative'
+  | 'Science & Research'
+  | 'Medicine & Healthcare'
+  | 'Commerce, Finance & Business'
+  | 'Arts, Humanities & Law'
+  | 'Civil & Core Engineering'
+  | 'Design & Creative Fields'
+  | 'Media, Education & Vocational';
 
 export type EntryBarrierLevel = 'Accessible' | 'Moderate' | 'Competitive' | 'High';
 
@@ -355,6 +386,10 @@ export interface CareerCatalogEntry {
   id: string;
   title: string;
   domain: CareerDomainName;
+  broadCategory?: BroadCareerCategoryId;
+  subArea?: string;
+  usefulSubjects?: string[];
+  relatedCareerIds?: string[];
   shortDescription: string;
   roleDescription: string;
   dayToDayResponsibilities: string[];
@@ -421,16 +456,113 @@ export interface DiscoverState {
   lastUpdatedAt: string;
 }
 
+export type ResumeTemplateId = 'classic' | 'modern' | 'minimal';
+
+export type ResumeSectionId =
+  | 'summary'
+  | 'education'
+  | 'skills'
+  | 'projects'
+  | 'achievements'
+  | 'certifications'
+  | 'extracurriculars'
+  | 'experience';
+
+export interface ResumeEducationItem {
+  id: string;
+  institution: string;
+  qualification: string;
+  year: string;
+  details?: string;
+}
+
+export interface ResumeProjectItem {
+  id: string;
+  title: string;
+  category: 'Academic' | 'Personal';
+  description: string;
+  skills?: string;
+  link?: string;
+}
+
+export interface ResumeExperienceItem {
+  id: string;
+  role: string;
+  organization: string;
+  duration: string;
+  description: string;
+}
+
+export interface ResumeData {
+  fullName: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  website: string;
+  summary: string;
+  education: ResumeEducationItem[];
+  skills: string[];
+  projects: ResumeProjectItem[];
+  achievements: string[];
+  certifications: string[];
+  extracurriculars: string[];
+  experience: ResumeExperienceItem[];
+  templateId: ResumeTemplateId;
+  sectionOrder: ResumeSectionId[];
+  updatedAt: string;
+}
+
+export type InterviewQuestionType = 'open-ended' | 'multiple-choice';
+
+export type InterviewFocusType =
+  | 'Conceptual & Basics'
+  | 'Scenario & Problem Solving'
+  | 'Behavioral & Communication'
+  | 'Quick Multiple-Choice Check';
+
+export type InterviewDifficulty = 'Beginner' | 'Intermediate';
+
+export interface InterviewPracticeQuestion {
+  id: string;
+  careerTitle: string;
+  domain: string;
+  educationLevel: string;
+  focusType: InterviewFocusType;
+  difficulty: InterviewDifficulty;
+  questionType: InterviewQuestionType;
+  prompt: string;
+  hint?: string;
+  options?: string[];
+  correctOptionIndex?: number;
+  keyPointsExpected?: string[];
+}
+
+export interface InterviewAnswerFeedback {
+  isObjective: boolean;
+  isCorrect?: boolean;
+  scoreLabel: string;
+  scoreValue?: number;
+  scoreMax?: number;
+  summary: string;
+  whatWentWell: string[];
+  whatToImprove: string[];
+  modelAnswer: string;
+  disclaimer?: string;
+}
+
 export interface WorkspaceState {
   schemaVersion: number;
   studentProfile: StudentProfile;
   careerGoals: CareerGoal[];
   skills: Skill[];
   roadmap: CareerRoadmap;
+  archivedRoadmaps?: Record<string, CareerRoadmap>;
   learningProgress: LearningProgress[];
   projects: Project[];
   opportunities: Opportunity[];
   professionalProfile: ProfessionalProfile;
+  resumeData?: ResumeData;
   jobApplications: JobApplication[];
   recommendations: CareerRecommendation[];
   activities: ActivityItem[];

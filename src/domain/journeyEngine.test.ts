@@ -35,17 +35,22 @@ const CLASS_10_PROFILE: StudentProfileInput = {
   location: 'Bengaluru, India',
 };
 
-test('selecting a career generates a 6-step personalized roadmap with interactive tasks and free resources', () => {
+test('selecting a career generates a 5-stage personalized roadmap with interactive tasks and flexible pacing', () => {
   const base = createInitialWorkspace('2026-01-01T00:00:00.000Z');
   const onboarded = syncProfileIntoWorkspace(base, CLASS_10_PROFILE, '2026-01-02T00:00:00.000Z');
   const chosen = selectPrimaryCareerInWorkspace(onboarded, 'swe_frontend', '2026-01-03T00:00:00.000Z');
 
   assert.equal(chosen.roadmap.isPersonalized, true);
   assert.equal(chosen.roadmap.targetCareerId, 'swe_frontend');
-  assert.equal(chosen.roadmap.milestones.length, 6);
-  assert.ok(chosen.roadmap.milestones[0].title.includes('1. Understand the basics'));
+  assert.equal(chosen.roadmap.milestones.length, 5);
+  assert.equal(chosen.roadmap.milestones[0].title, '1. Understand the career');
+  assert.equal(chosen.roadmap.milestones[4].title, '5. Explore the next opportunity');
+  assert.ok(chosen.roadmap.milestones.every((m) => m.estimatedWeeks === 0));
   assert.ok((chosen.roadmap.milestones[0].tasks?.length ?? 0) >= 2);
   assert.ok((chosen.roadmap.milestones[1].resources?.length ?? 0) >= 1);
+
+  // Stage 5 adapts for Class 9-10 students (keeps subjects/options open)
+  assert.ok(chosen.roadmap.milestones[4].summary.toLowerCase().includes('at your own pace'));
 
   // Toggle first task and verify progress updates accurately
   const step1 = chosen.roadmap.milestones[0];
@@ -150,7 +155,7 @@ test('Career Launchpad tracks applications, updates profile resume readiness, an
   assert.ok(reply.includes('UX Designer'));
 });
 
-test('buildPersonalizedRoadmapForCareer builds 6 steps with unique resource IDs for every catalog career', () => {
+test('buildPersonalizedRoadmapForCareer builds 5 flexible stages with unique resource IDs for every catalog career', () => {
   const base = createInitialWorkspace('2026-01-01T00:00:00.000Z');
   for (const career of CAREER_CATALOG) {
     const roadmap = buildPersonalizedRoadmapForCareer(
@@ -159,10 +164,11 @@ test('buildPersonalizedRoadmapForCareer builds 6 steps with unique resource IDs 
       base.skills,
       `goal_${career.id}`
     );
-    assert.equal(roadmap.milestones.length, 6);
-    assert.equal(roadmap.title, `${career.title} Learning Plan`);
+    assert.equal(roadmap.milestones.length, 5);
+    assert.equal(roadmap.title, `${career.title} Roadmap`);
     assert.equal(roadmap.isPersonalized, true);
     for (const milestone of roadmap.milestones) {
+      assert.equal(milestone.estimatedWeeks, 0);
       const resourceIds = (milestone.resources ?? []).map((r) => r.id);
       assert.equal(
         new Set(resourceIds).size,
@@ -171,4 +177,31 @@ test('buildPersonalizedRoadmapForCareer builds 6 steps with unique resource IDs 
       );
     }
   }
+});
+
+test('roadmap Stage 5 adapts meaningfully between Class 9-10 and College students across streams', () => {
+  const base = createInitialWorkspace('2026-01-01T00:00:00.000Z');
+  const doctor = getCareerById('health_doctor')!;
+
+  const schoolRoadmap = buildPersonalizedRoadmapForCareer(
+    doctor,
+    { ...base.studentProfile, academicYear: 'High School (Class 9–10)' },
+    base.skills,
+    'goal_doc_school'
+  );
+  const collegeRoadmap = buildPersonalizedRoadmapForCareer(
+    doctor,
+    { ...base.studentProfile, academicYear: 'Junior (Year 3)' },
+    base.skills,
+    'goal_doc_college'
+  );
+
+  assert.notEqual(
+    schoolRoadmap.milestones[4].summary,
+    collegeRoadmap.milestones[4].summary
+  );
+  assert.ok(
+    collegeRoadmap.milestones[4].summary.toLowerCase().includes('clinical') ||
+      collegeRoadmap.milestones[4].summary.toLowerCase().includes('resume')
+  );
 });

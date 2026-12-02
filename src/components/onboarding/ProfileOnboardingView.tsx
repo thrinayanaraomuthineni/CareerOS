@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Plus, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Camera,
+  Check,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCareerOS } from '../../context/CareerOSContext';
 import {
@@ -15,43 +24,68 @@ import type {
   ProfileValidationErrors,
   StudentProfileInput,
 } from '../../types/domain';
-import { ActionButton, Panel, SectionHeader } from '../ui/Primitives';
+import {
+  ActionButton,
+  Panel,
+  SectionHeader,
+  UserAvatar,
+} from '../ui/Primitives';
 
 const SUGGESTED_SKILLS = [
-  'TypeScript',
-  'React',
+  'Biology',
+  'Chemistry',
+  'Physics',
+  'Mathematics',
+  'Accounting',
+  'Excel / Spreadsheets',
+  'Writing & Research',
+  'Public Speaking',
+  'Sketching & Design',
+  'CAD / Technical Drawing',
   'Python',
+  'JavaScript',
   'SQL',
-  'Node.js',
-  'Data Structures',
-  'Git',
-  'PyTorch',
   'Figma',
-  'Docker',
-  'AWS',
-  'Product Strategy',
+  'Video Editing',
 ];
 
 const SUGGESTED_INTERESTS = [
-  'Distributed Systems',
-  'Applied AI',
-  'Developer Tools',
-  'Product Analytics',
-  'Design Systems',
-  'FinTech',
-  'Cloud Infrastructure',
-  'Open Source',
+  'Healthcare & Medicine',
+  'Scientific Research',
+  'Finance & Business',
+  'Law & Public Policy',
+  'Architecture & Design',
+  'Robotics & Engineering',
+  'Software & AI',
+  'Climate & Environment',
+  'Journalism & Storytelling',
+  'Teaching & Mentoring',
 ];
 
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_AVATAR_SIZE_BYTES = 2 * 1024 * 1024;
+
 export function ProfileOnboardingView() {
-  const { workspace, saveStudentProfile, closeOnboarding, isSaving } =
-    useCareerOS();
+  const {
+    authUser,
+    workspace,
+    saveStudentProfile,
+    uploadProfileAvatar,
+    removeProfileAvatar,
+    closeOnboarding,
+    isSaving,
+  } = useCareerOS();
   const { studentProfile } = workspace;
 
   const isEditing = studentProfile.onboardingCompleted;
 
+  // Profile picture upload state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
   const [form, setForm] = useState<StudentProfileInput>({
-    name: studentProfile.name,
+    name: studentProfile.name || authUser?.name || '',
     college: studentProfile.college,
     degree: studentProfile.degree,
     academicYear: studentProfile.academicYear,
@@ -68,6 +102,49 @@ export function ProfileOnboardingView() {
   const [interestDraft, setInterestDraft] = useState('');
   const [errors, setErrors] = useState<ProfileValidationErrors>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+
+  const handleAvatarFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setAvatarError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setAvatarError('Please choose a PNG, JPEG, or WebP image file.');
+      return;
+    }
+    if (file.size > MAX_AVATAR_SIZE_BYTES) {
+      setAvatarError('Image must be 2 MB or smaller.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarPreviewUrl(reader.result);
+      }
+    };
+    reader.onerror = () => {
+      setAvatarError('Could not read the selected image file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleConfirmAvatarUpload = async () => {
+    if (!avatarPreviewUrl) return;
+    setAvatarError(null);
+    const ok = await uploadProfileAvatar(avatarPreviewUrl);
+    if (ok) {
+      setAvatarPreviewUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarError(null);
+    setAvatarPreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    await removeProfileAvatar();
+  };
 
   const updateField = <K extends keyof StudentProfileInput>(
     key: K,
@@ -122,7 +199,6 @@ export function ProfileOnboardingView() {
     e.preventDefault();
     setSubmitAttempted(true);
 
-    // Include any pending typed draft before validating
     const finalInput: StudentProfileInput = {
       ...form,
       currentSkills: skillDraft.trim()
@@ -138,6 +214,12 @@ export function ProfileOnboardingView() {
 
     if (Object.keys(validationErrors).length > 0) {
       return;
+    }
+
+    // If user selected a new avatar preview but didn't press Save Photo yet, save it automatically too
+    if (avatarPreviewUrl) {
+      await uploadProfileAvatar(avatarPreviewUrl);
+      setAvatarPreviewUrl(null);
     }
 
     await saveStudentProfile(finalInput);
@@ -156,27 +238,133 @@ export function ProfileOnboardingView() {
         <button
           type="button"
           onClick={closeOnboarding}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0B132B] dark:text-slate-400 dark:hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0B132B] dark:text-slate-300 dark:hover:text-white cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Overview</span>
         </button>
         <span className="text-xs text-slate-500 dark:text-slate-400">
-          {isEditing ? 'Editing your profile' : 'Quick Profile Setup'}
+          {authUser?.email || (isEditing ? 'Editing your profile' : 'Profile Setup')}
         </span>
       </div>
 
+      {/* Profile Picture Upload Card */}
+      <Panel className="p-6 sm:p-7">
+        <SectionHeader
+          meta="Student Photo"
+          title="Profile Picture"
+          subtitle="Upload a PNG, JPEG, or WebP photo (up to 2 MB). Preview it before saving, or replace/remove it anytime."
+        />
+
+        <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-5">
+          <div className="relative shrink-0">
+            <UserAvatar
+              name={form.name || authUser?.name || 'Student'}
+              avatarUrl={avatarPreviewUrl || studentProfile.avatarUrl}
+              size="xl"
+            />
+            {avatarPreviewUrl ? (
+              <span className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500 text-white shadow">
+                Preview
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex-1 space-y-3">
+            <input
+              ref={fileInputRef}
+              id="profile-avatar-upload"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleAvatarFileSelected}
+              className="sr-only"
+            />
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ActionButton
+                variant="secondary"
+                size="sm"
+                disabled={isSaving}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Camera className="w-4 h-4" />
+                <span>
+                  {studentProfile.avatarUrl ? 'Replace Photo' : 'Choose Photo'}
+                </span>
+              </ActionButton>
+
+              {avatarPreviewUrl ? (
+                <>
+                  <ActionButton
+                    variant="primary"
+                    size="sm"
+                    disabled={isSaving}
+                    onClick={() => void handleConfirmAvatarUpload()}
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>{isSaving ? 'Saving Photo...' : 'Save Photo'}</span>
+                  </ActionButton>
+                  <ActionButton
+                    variant="ghost"
+                    size="sm"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setAvatarPreviewUrl(null);
+                      setAvatarError(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                  >
+                    <span>Cancel Preview</span>
+                  </ActionButton>
+                </>
+              ) : null}
+
+              {studentProfile.avatarUrl && !avatarPreviewUrl ? (
+                <ActionButton
+                  variant="danger"
+                  size="sm"
+                  disabled={isSaving}
+                  onClick={() => void handleRemoveAvatar()}
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Remove Photo</span>
+                </ActionButton>
+              ) : null}
+            </div>
+
+            {avatarError ? (
+              <div
+                role="alert"
+                className="flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{avatarError}</span>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {avatarPreviewUrl
+                  ? 'Looks great! Click "Save Photo" to apply this profile picture across CareerOS.'
+                  : studentProfile.avatarUrl
+                  ? 'Your profile picture is saved and shown across your header, sidebar, and settings.'
+                  : 'Optional — a clean initials avatar is shown until you upload a photo.'}
+              </p>
+            )}
+          </div>
+        </div>
+      </Panel>
+
+      {/* Main Profile Form */}
       <Panel className="p-6 sm:p-8">
         <SectionHeader
           meta="My Profile"
           title={isEditing ? 'Update Your Profile' : 'Tell Us About Yourself'}
-          subtitle="Share your school or college, interests, and skills so CareerOS can suggest careers and build a learning plan made for you."
+          subtitle="Share your school or college, interests, and skills so CareerOS can personalize career suggestions and your learning plan."
         />
 
         {submitAttempted && errorCount > 0 ? (
           <div
             role="alert"
-            className="mt-5 px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-900/70 dark:text-rose-200 text-sm"
+            className="mt-5 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-900/70 dark:text-rose-200 text-sm"
           >
             Please resolve the{' '}
             <span className="font-mono font-semibold">{errorCount}</span>{' '}
@@ -187,7 +375,7 @@ export function ProfileOnboardingView() {
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-8">
           {/* Section 1: Academic & Identity */}
           <fieldset className="space-y-4">
-            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-slate-100 dark:border-slate-800 w-full">
+            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-indigo-100 dark:border-indigo-400/15 w-full">
               01. Academic Background & Location
             </legend>
 
@@ -207,7 +395,7 @@ export function ProfileOnboardingView() {
                   onChange={(e) => updateField('name', e.target.value)}
                   placeholder="e.g., Maya Lin"
                   aria-invalid={Boolean(errors.name)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 {errors.name ? (
                   <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -229,9 +417,9 @@ export function ProfileOnboardingView() {
                   type="text"
                   value={form.location}
                   onChange={(e) => updateField('location', e.target.value)}
-                  placeholder="e.g., Austin, TX"
+                  placeholder="e.g., Hyderabad, India"
                   aria-invalid={Boolean(errors.location)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 {errors.location ? (
                   <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -253,9 +441,9 @@ export function ProfileOnboardingView() {
                   type="text"
                   value={form.college}
                   onChange={(e) => updateField('college', e.target.value)}
-                  placeholder="e.g., Oakridge High School or University of Michigan"
+                  placeholder="e.g., National Public School or State University"
                   aria-invalid={Boolean(errors.college)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 {errors.college ? (
                   <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -277,9 +465,9 @@ export function ProfileOnboardingView() {
                   type="text"
                   value={form.degree}
                   onChange={(e) => updateField('degree', e.target.value)}
-                  placeholder="e.g., Class 10 (Science) or B.S. Computer Science"
+                  placeholder="e.g., Class 10, Class 12 (PCB / Commerce / Arts), B.Tech, B.Com"
                   aria-invalid={Boolean(errors.degree)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 {errors.degree ? (
                   <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -303,7 +491,7 @@ export function ProfileOnboardingView() {
                     updateField('academicYear', e.target.value as AcademicYear | '')
                   }
                   aria-invalid={Boolean(errors.academicYear)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 >
                   <option value="">Select your class or year...</option>
                   {ACADEMIC_YEARS.map((year) => (
@@ -323,11 +511,10 @@ export function ProfileOnboardingView() {
 
           {/* Section 2: Skills & Interests */}
           <fieldset className="space-y-5">
-            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-slate-100 dark:border-slate-800 w-full">
+            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-indigo-100 dark:border-indigo-400/15 w-full">
               02. Skills & Intellectual Interests
             </legend>
 
-            {/* Current Skills */}
             <div>
               <label
                 htmlFor="profile-skill-input"
@@ -347,8 +534,8 @@ export function ProfileOnboardingView() {
                       addSkill(skillDraft);
                     }
                   }}
-                  placeholder="Type a skill (e.g., TypeScript, Python, SQL) and click Add"
-                  className="flex-1 h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  placeholder="Type a skill (e.g., Biology, Accounting, Writing, Sketching, Python)"
+                  className="flex-1 h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 <ActionButton
                   variant="secondary"
@@ -368,7 +555,7 @@ export function ProfileOnboardingView() {
                       type="button"
                       onClick={() => removeSkill(skill)}
                       aria-label={`Remove skill ${skill}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-cyan-200 dark:hover:bg-indigo-500/30 transition-colors cursor-pointer"
                     >
                       <span>{skill}</span>
                       <X className="w-3.5 h-3.5" />
@@ -392,7 +579,7 @@ export function ProfileOnboardingView() {
                       key={suggested}
                       type="button"
                       onClick={() => addSkill(suggested)}
-                      className="px-2.5 py-1 text-xs rounded-md border border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-blue-600 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 text-xs rounded-lg border border-indigo-200/70 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 dark:border-indigo-400/20 dark:text-slate-300 dark:hover:border-cyan-400 transition-colors cursor-pointer"
                     >
                       + {suggested}
                     </button>
@@ -406,7 +593,6 @@ export function ProfileOnboardingView() {
               ) : null}
             </div>
 
-            {/* Interests */}
             <div>
               <label
                 htmlFor="profile-interest-input"
@@ -426,8 +612,8 @@ export function ProfileOnboardingView() {
                       addInterest(interestDraft);
                     }
                   }}
-                  placeholder="Type an interest (e.g., Applied AI, Distributed Systems)"
-                  className="flex-1 h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  placeholder="Type an interest (e.g., Medicine, Finance, Architecture, AI)"
+                  className="flex-1 h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 <ActionButton
                   variant="secondary"
@@ -447,7 +633,7 @@ export function ProfileOnboardingView() {
                       type="button"
                       onClick={() => removeInterest(interest)}
                       aria-label={`Remove interest ${interest}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-violet-50 text-violet-800 hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-200 dark:hover:bg-violet-900/60 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-violet-50 text-violet-800 hover:bg-violet-100 dark:bg-violet-500/20 dark:text-violet-200 dark:hover:bg-violet-500/30 transition-colors cursor-pointer"
                     >
                       <span>{interest}</span>
                       <X className="w-3.5 h-3.5" />
@@ -467,7 +653,7 @@ export function ProfileOnboardingView() {
                     key={suggested}
                     type="button"
                     onClick={() => addInterest(suggested)}
-                    className="px-2.5 py-1 text-xs rounded-md border border-slate-200 text-slate-600 hover:border-violet-300 hover:text-violet-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-violet-600 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-xs rounded-lg border border-indigo-200/70 text-slate-600 hover:border-violet-400 hover:text-violet-700 dark:border-indigo-400/20 dark:text-slate-300 dark:hover:border-violet-400 transition-colors cursor-pointer"
                   >
                     + {suggested}
                   </button>
@@ -483,7 +669,7 @@ export function ProfileOnboardingView() {
 
           {/* Section 3: Target Domains & Career Goals */}
           <fieldset className="space-y-5">
-            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-slate-100 dark:border-slate-800 w-full">
+            <legend className="text-sm font-semibold text-[#0B132B] dark:text-slate-100 font-display pb-2 border-b border-indigo-100 dark:border-indigo-400/15 w-full">
               03. Target Career Direction & Study Rhythm
             </legend>
 
@@ -500,10 +686,10 @@ export function ProfileOnboardingView() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleDomain(domain)}
-                      className={`px-3.5 py-2.5 text-left text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                      className={`px-3.5 py-2.5 text-left text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                         selected
-                          ? 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-200'
-                          : 'border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-600'
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-800 dark:border-cyan-400 dark:bg-indigo-500/20 dark:text-cyan-200'
+                          : 'border-indigo-100 text-slate-700 hover:border-indigo-300 dark:border-indigo-400/20 dark:text-slate-300 dark:hover:border-indigo-400/40'
                       }`}
                     >
                       {domain}
@@ -536,9 +722,9 @@ export function ProfileOnboardingView() {
                 rows={3}
                 value={form.careerGoals}
                 onChange={(e) => updateField('careerGoals', e.target.value)}
-                placeholder="e.g., Secure a Summer 2027 full-stack software engineering internship at a product-focused technology company."
+                placeholder="e.g., Explore careers in healthcare or science, or build skills for my first engineering or design internship."
                 aria-invalid={Boolean(errors.careerGoals)}
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
               />
               {errors.careerGoals ? (
                 <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -566,7 +752,7 @@ export function ProfileOnboardingView() {
                     )
                   }
                   aria-invalid={Boolean(errors.preferredLearningStyle)}
-                  className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] focus:outline-none focus:border-indigo-500 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 >
                   <option value="">Select learning style...</option>
                   {LEARNING_STYLES.map((style) => (
@@ -591,7 +777,7 @@ export function ProfileOnboardingView() {
                     Available Study Hours / Week{' '}
                     <span className="text-rose-600">*</span>
                   </label>
-                  <span className="font-mono tabular-nums text-sm font-semibold text-blue-700 dark:text-blue-400">
+                  <span className="font-mono tabular-nums text-sm font-semibold text-indigo-700 dark:text-cyan-300">
                     {form.availableStudyHoursPerWeek} hrs
                   </span>
                 </div>
@@ -609,7 +795,7 @@ export function ProfileOnboardingView() {
                     )
                   }
                   aria-invalid={Boolean(errors.availableStudyHoursPerWeek)}
-                  className="w-full h-10 px-3.5 text-sm font-mono tabular-nums rounded-lg bg-white border border-slate-200 text-[#0B132B] focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+                  className="w-full h-10 px-3.5 text-sm font-mono tabular-nums rounded-xl bg-white border border-indigo-200/80 text-[#0B132B] focus:outline-none focus:border-indigo-500 dark:bg-[#091026] dark:border-indigo-400/25 dark:text-white"
                 />
                 {errors.availableStudyHoursPerWeek ? (
                   <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -620,7 +806,7 @@ export function ProfileOnboardingView() {
             </div>
           </fieldset>
 
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
+          <div className="pt-4 border-t border-indigo-100/80 dark:border-indigo-400/15 flex flex-wrap items-center justify-end gap-3">
             <ActionButton
               variant="secondary"
               onClick={closeOnboarding}
@@ -629,11 +815,14 @@ export function ProfileOnboardingView() {
               Cancel
             </ActionButton>
             <ActionButton type="submit" variant="primary" disabled={isSaving}>
-              {isSaving
-                ? 'Saving Profile...'
-                : isEditing
-                ? 'Save Profile Changes'
-                : 'Save My Profile'}
+              <Check className="w-4 h-4" />
+              <span>
+                {isSaving
+                  ? 'Saving Profile...'
+                  : isEditing
+                  ? 'Save Profile Changes'
+                  : 'Save My Profile'}
+              </span>
             </ActionButton>
           </div>
         </form>

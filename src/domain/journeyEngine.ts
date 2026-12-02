@@ -1,6 +1,7 @@
-import { getCareerById } from '../data/careerCatalog';
+import { getCareerById, inferBroadCategoryFromDomain } from '../data/careerCatalog';
 import { getResourcesForSkill } from '../data/learningResources';
 import type {
+  BroadCareerCategoryId,
   CareerCatalogEntry,
   CareerRoadmap,
   JobApplication,
@@ -15,6 +16,7 @@ import type {
   WorkspaceState,
 } from '../types/domain';
 import { inferSkillCategory, proficiencyToLevel } from './careerEngine';
+import { getEducationStageProfile } from './educationHelper';
 
 function hasDemonstratedSkill(
   req: { name: string; aliases: string[] },
@@ -49,9 +51,76 @@ function dedupeResources(
   return unique;
 }
 
+function getStage5TaskForCareer(
+  category: BroadCareerCategoryId,
+  educationStage: ReturnType<typeof getEducationStageProfile>['stage'],
+  careerTitle: string
+): { summary: string; task1: string; task2: string } {
+  if (educationStage === 'class10') {
+    return {
+      summary: `Explore subjects, school clubs, and beginner student opportunities connected to ${careerTitle} — at your own pace.`,
+      task1: `Check which Class 11–12 subjects keep ${careerTitle} open alongside other options`,
+      task2: 'Explore 1 beginner competition, club, or student program in Career Launchpad',
+    };
+  }
+  if (educationStage === 'intermediate') {
+    return {
+      summary: `Compare colleges, entrance pathways, scholarships, and starter student programs relevant to ${careerTitle}.`,
+      task1: `Note the key degree, diploma, or qualification paths for ${careerTitle}`,
+      task2: 'Start your student resume in Career Launchpad and explore 1 scholarship or competition',
+    };
+  }
+
+  switch (category) {
+    case 'healthcare':
+      return {
+        summary: `Prepare your academic resume and explore clinical shadowing, public health programs, or research volunteering.`,
+        task1: 'Build your student resume in Career Launchpad with your subjects, skills, and projects',
+        task2: 'Browse healthcare volunteer programs, scholarships, or student fellowships in Launchpad',
+      };
+    case 'commerce':
+      return {
+        summary: `Prepare your resume and explore finance or business case competitions, certifications, and internships.`,
+        task1: 'Build a clean student resume highlighting your case studies and spreadsheet skills',
+        task2: 'Explore business case competitions or beginner internships in Career Launchpad',
+      };
+    case 'arts':
+      return {
+        summary: `Organize your writing or research samples and explore fellowships, moot/debate contests, or editorial internships.`,
+        task1: 'Create your resume in Career Launchpad and link your best writing or research sample',
+        task2: 'Explore fellowships, competitions, or internships in Career Launchpad',
+      };
+    case 'design':
+      return {
+        summary: `Organize 1–2 visual projects into a simple portfolio and explore design challenges or studio internships.`,
+        task1: 'Build your resume in Career Launchpad and add a link to your visual portfolio',
+        task2: 'Explore design competitions or beginner internships in Career Launchpad',
+      };
+    case 'engineering':
+      return {
+        summary: `Document your models or experiments and explore engineering competitions, lab internships, or technical workshops.`,
+        task1: 'Create your engineering student resume in Career Launchpad with your projects',
+        task2: 'Explore engineering competitions, student programs, or internships in Launchpad',
+      };
+    case 'science':
+      return {
+        summary: `Summarize your lab or research project and explore science fairs, summer research internships, or scholarships.`,
+        task1: 'Create your student resume in Career Launchpad with your science projects and skills',
+        task2: 'Explore science competitions, scholarships, or research internships in Launchpad',
+      };
+    default:
+      return {
+        summary: `Prepare your student resume in Career Launchpad and explore beginner internships, competitions, or entry-level roles.`,
+        task1: 'Create and save your resume in Career Launchpad using your profile and projects',
+        task2: 'Explore 1 relevant internship, student program, or competition in Career Launchpad',
+      };
+  }
+}
+
 /**
- * Generates a personalized 6-step beginner-friendly Roadmap connected directly
- * to the student's chosen career and their existing skills.
+ * Generates a practical, plain-language 5-stage Roadmap adapted to BOTH
+ * the chosen career stream and the student's current education stage.
+ * Uses flexible "At your own pace" guidance — never arbitrary week counts or study-hour demands.
  */
 export function buildPersonalizedRoadmapForCareer(
   career: CareerCatalogEntry,
@@ -61,6 +130,9 @@ export function buildPersonalizedRoadmapForCareer(
   nowIso: string = new Date().toISOString()
 ): CareerRoadmap {
   const roadmapId = `roadmap_${career.id}`;
+  const broadCategory =
+    career.broadCategory ?? inferBroadCategoryFromDomain(career.domain).broadCategory;
+  const eduProfile = getEducationStageProfile(studentProfile.academicYear);
 
   const knownSkills = career.requiredTechnicalSkills
     .filter((req) => hasDemonstratedSkill(req, studentProfile, skills))
@@ -74,183 +146,163 @@ export function buildPersonalizedRoadmapForCareer(
       ? missingSkills.slice(0, 3)
       : career.requiredTechnicalSkills.slice(0, 3).map((s) => s.name);
 
-  const firstSkill = prioritySkillsToLearn[0] ?? career.requiredTechnicalSkills[0]?.name ?? 'Core Basics';
-  const secondSkill = prioritySkillsToLearn[1] ?? career.requiredTechnicalSkills[1]?.name ?? 'Hands-On Tools';
-  const thirdSkill = prioritySkillsToLearn[2] ?? career.requiredTechnicalSkills[2]?.name ?? 'Problem Solving';
+  const firstSkill =
+    prioritySkillsToLearn[0] ?? career.requiredTechnicalSkills[0]?.name ?? 'Core Foundations';
+  const secondSkill =
+    prioritySkillsToLearn[1] ?? career.requiredTechnicalSkills[1]?.name ?? 'Practical Methods';
 
+  const firstSkillObj = career.requiredTechnicalSkills.find((s) => s.name === firstSkill);
+  const secondSkillObj = career.requiredTechnicalSkills.find((s) => s.name === secondSkill);
   const firstProject = career.suggestedBeginnerProjects[0];
-  const secondProject = career.suggestedBeginnerProjects[1];
+  const usefulSubjectsText =
+    career.usefulSubjects && career.usefulSubjects.length > 0
+      ? career.usefulSubjects.slice(0, 3).join(', ')
+      : career.relevantDegrees.slice(0, 2).join(', ');
+
+  const stage5 = getStage5TaskForCareer(broadCategory, eduProfile.stage, career.title);
 
   const milestones: RoadmapMilestone[] = [
     {
       id: `${roadmapId}_step_1`,
       roadmapId,
       order: 1,
-      title: '1. Understand the basics',
-      phaseLabel: 'Step 1 of 6',
-      summary: `Learn what a ${career.title} does day to day and set up your study routine (${studentProfile.availableStudyHoursPerWeek || 6} hours/week).`,
-      estimatedWeeks: 1,
+      title: '1. Understand the career',
+      phaseLabel: 'Stage 1 of 5',
+      summary: `Get a clear picture of what a ${career.title} actually does and which school or college subjects help most (${usefulSubjectsText}).`,
+      estimatedWeeks: 0,
       status: 'in-progress',
       linkedSkillNames: [career.domain],
       tasks: [
         {
           id: `${roadmapId}_t1_1`,
-          title: `Read what a ${career.title} does and note 2 things you find interesting`,
+          title: `Read what a ${career.title} does day to day and note 2 parts that interest you`,
           completed: false,
         },
         {
           id: `${roadmapId}_t1_2`,
-          title: `Set aside a simple weekly study schedule (${studentProfile.availableStudyHoursPerWeek || 6} hrs/week)`,
+          title: `Review the helpful subjects and qualifications (${usefulSubjectsText})`,
           completed: false,
         },
       ],
-      resources: dedupeResources(getResourcesForSkill(firstSkill, career.domain)),
+      resources: dedupeResources(getResourcesForSkill(firstSkill, career.domain, broadCategory)),
     },
     {
       id: `${roadmapId}_step_2`,
       roadmapId,
       order: 2,
-      title: '2. Learn the important skills',
-      phaseLabel: 'Step 2 of 6',
+      title: '2. Learn the basics',
+      phaseLabel: 'Stage 2 of 5',
       summary:
         knownSkills.length > 0
-          ? `You already have a head start with ${knownSkills.slice(0, 2).join(' and ')}. Focus next on learning ${prioritySkillsToLearn.slice(0, 2).join(' and ')}.`
-          : `Start with the most important beginner skills for a ${career.title}: ${prioritySkillsToLearn.slice(0, 2).join(' and ')}.`,
-      estimatedWeeks: 4,
+          ? `You already know ${knownSkills.slice(0, 2).join(' and ')}. Build comfort next in ${firstSkill} and ${secondSkill}.`
+          : `Start gently with the core foundations for ${career.title}: ${firstSkill} and ${secondSkill}.`,
+      estimatedWeeks: 0,
       status: 'upcoming',
-      linkedSkillNames: prioritySkillsToLearn,
+      linkedSkillNames: prioritySkillsToLearn.slice(0, 2),
       tasks: [
         {
           id: `${roadmapId}_t2_1`,
-          title: `Learn the fundamentals of ${firstSkill}`,
+          title: `Learn the beginner concepts of ${firstSkill}`,
           completed: false,
           linkedSkillName: firstSkill,
         },
         {
           id: `${roadmapId}_t2_2`,
-          title: `Learn the fundamentals of ${secondSkill}`,
+          title: `Explore the introductory ideas behind ${secondSkill}`,
           completed: false,
           linkedSkillName: secondSkill,
         },
-        {
-          id: `${roadmapId}_t2_3`,
-          title: `Explore beginner concepts in ${thirdSkill}`,
-          completed: false,
-          linkedSkillName: thirdSkill,
-        },
       ],
       resources: dedupeResources([
-        ...getResourcesForSkill(firstSkill, career.domain),
-        ...getResourcesForSkill(secondSkill, career.domain),
+        ...getResourcesForSkill(firstSkill, career.domain, broadCategory),
+        ...getResourcesForSkill(secondSkill, career.domain, broadCategory),
       ]),
     },
     {
       id: `${roadmapId}_step_3`,
       roadmapId,
       order: 3,
-      title: '3. Practise through exercises',
-      phaseLabel: 'Step 3 of 6',
-      summary: `Turn what you read into real confidence by doing small guided exercises in ${firstSkill} and ${secondSkill}.`,
-      estimatedWeeks: 3,
+      title: '3. Practise important skills',
+      phaseLabel: 'Stage 3 of 5',
+      summary: `Turn reading into confidence through small, low-pressure practice activities in ${firstSkill} and ${secondSkill}.`,
+      estimatedWeeks: 0,
       status: 'upcoming',
       linkedSkillNames: [firstSkill, secondSkill],
       tasks: [
         {
           id: `${roadmapId}_t3_1`,
           title:
-            career.requiredTechnicalSkills.find((s) => s.name === firstSkill)
-              ?.suggestedLearningActivity ??
-            `Complete 3 beginner practice exercises in ${firstSkill}`,
+            firstSkillObj?.suggestedLearningActivity ??
+            `Complete one beginner practice exercise in ${firstSkill}`,
           completed: false,
           linkedSkillName: firstSkill,
         },
         {
           id: `${roadmapId}_t3_2`,
           title:
-            career.requiredTechnicalSkills.find((s) => s.name === secondSkill)
-              ?.suggestedLearningActivity ??
-            `Complete a short guided challenge using ${secondSkill}`,
+            secondSkillObj?.suggestedLearningActivity ??
+            `Try a short guided exercise using ${secondSkill}`,
           completed: false,
           linkedSkillName: secondSkill,
         },
       ],
-      resources: dedupeResources(getResourcesForSkill(secondSkill, career.domain)),
+      resources: dedupeResources(getResourcesForSkill(secondSkill, career.domain, broadCategory)),
     },
     {
       id: `${roadmapId}_step_4`,
       roadmapId,
       order: 4,
-      title: '4. Complete a project',
-      phaseLabel: 'Step 4 of 6',
-      summary: `Build a real beginner project you can proudly show to teachers, mentors, or future employers.`,
-      estimatedWeeks: 3,
+      title: '4. Complete a practical project',
+      phaseLabel: 'Stage 4 of 5',
+      summary: `Create one real piece of work you can share with teachers, mentors, or include on your student resume.`,
+      estimatedWeeks: 0,
       status: 'upcoming',
       linkedSkillNames: firstProject?.skillsPracticed ?? [firstSkill],
       tasks: [
         {
           id: `${roadmapId}_t4_1`,
           title: firstProject
-            ? `Start and plan "${firstProject.title}" in the Build tab`
-            : `Pick and plan your first ${career.title} project in Build`,
+            ? `Start "${firstProject.title}" in the Build tab`
+            : `Choose a practical beginner project for ${career.title} in Build`,
           completed: false,
         },
         {
           id: `${roadmapId}_t4_2`,
-          title: secondProject
-            ? `Finish your first project (or try "${secondProject.title}" next)`
-            : 'Finish your project and test that everything works smoothly',
+          title: 'Finish your project, write a short 2-line summary, and mark it Completed in Build',
           completed: false,
         },
       ],
-      resources: dedupeResources(getResourcesForSkill('git', career.domain)),
+      resources: dedupeResources(
+        getResourcesForSkill(
+          firstProject?.skillsPracticed?.[0] ?? firstSkill,
+          career.domain,
+          broadCategory
+        )
+      ),
     },
     {
       id: `${roadmapId}_step_5`,
       roadmapId,
       order: 5,
-      title: '5. Build a portfolio',
-      phaseLabel: 'Step 5 of 6',
-      summary: `Organize your completed projects, write a clear short summary of what you built, and add your links.`,
-      estimatedWeeks: 2,
-      status: 'upcoming',
-      linkedSkillNames: ['Portfolio', 'Communication'],
-      tasks: [
-        {
-          id: `${roadmapId}_t5_1`,
-          title: 'Upload your project or case study and add the link in Build',
-          completed: false,
-        },
-        {
-          id: `${roadmapId}_t5_2`,
-          title: 'Write a simple 3-line summary of your skills and projects in Career Launchpad',
-          completed: false,
-        },
-      ],
-      resources: dedupeResources(getResourcesForSkill('github', career.domain)),
-    },
-    {
-      id: `${roadmapId}_step_6`,
-      roadmapId,
-      order: 6,
-      title: '6. Explore opportunities',
-      phaseLabel: 'Step 6 of 6',
-      summary: `Use Career Launchpad to prepare your resume, discover beginner competitions or internships, and track your applications.`,
-      estimatedWeeks: 2,
+      title: '5. Explore the next opportunity',
+      phaseLabel: 'Stage 5 of 5',
+      summary: stage5.summary,
+      estimatedWeeks: 0,
       status: 'upcoming',
       linkedSkillNames: ['Resume', 'Opportunities'],
       tasks: [
         {
-          id: `${roadmapId}_t6_1`,
-          title: 'Review your resume summary in Career Launchpad',
+          id: `${roadmapId}_t5_1`,
+          title: stage5.task1,
           completed: false,
         },
         {
-          id: `${roadmapId}_t6_2`,
-          title: 'Save or apply to 1 student competition, program, or internship',
+          id: `${roadmapId}_t5_2`,
+          title: stage5.task2,
           completed: false,
         },
       ],
-      resources: dedupeResources(getResourcesForSkill('product', career.domain)),
+      resources: dedupeResources(getResourcesForSkill('writing', career.domain, broadCategory)),
     },
   ];
 
@@ -260,7 +312,7 @@ export function buildPersonalizedRoadmapForCareer(
     goalId,
     targetCareerId: career.id,
     targetCareerTitle: career.title,
-    title: `${career.title} Learning Plan`,
+    title: `${career.title} Roadmap`,
     isPersonalized: true,
     generationState: 'generated',
     completionPercent: 0,
@@ -857,7 +909,7 @@ export function computeStudentDashboardSummary(
     nextAction = {
       title: `Start your ${career.title} Roadmap`,
       description:
-        'Open your 6-step plan and check off your first task to start building momentum.',
+        'Open your 5-stage plan and check off your first task to start building momentum at your own pace.',
       buttonLabel: 'Open Roadmap',
       actionType: 'navigate',
       targetModule: 'roadmap',
@@ -866,7 +918,7 @@ export function computeStudentDashboardSummary(
     nextAction = {
       title: `Learn your next ${career.title} skill`,
       description:
-        'Visit Learn to see the skills you need next and start a beginner-friendly free lesson.',
+        'Visit Learn to see the skills you need next and start a beginner-friendly lesson.',
       buttonLabel: 'Go to Learn',
       actionType: 'navigate',
       targetModule: 'learn',
@@ -931,44 +983,45 @@ export function buildBuiltInCareerGuideReply(
   const career =
     primaryCareer ?? getCareerById(workspace.discoveryState?.primaryCareerId);
   const summary = computeStudentDashboardSummary(workspace, career);
+  const edu = getEducationStageProfile(workspace.studentProfile.academicYear);
 
-  if (q.includes('career') || q.includes('choose') || q.includes('which')) {
+  if (q.includes('career') || q.includes('choose') || q.includes('which') || q.includes('stream')) {
     if (career) {
-      return `Your current goal is ${career.title} (${career.domain}). If you want to compare it with another role, open Discover and click any career to read what they do day to day, what beginners learn first, and what projects help.`;
+      return `You are currently exploring ${career.title} (${career.domain}). At your stage (${edu.shortLabel}), remember that every career choice is a possibility you can test and adjust. Open Discover anytime to explore Science, Healthcare, Commerce, Arts & Law, Design, Core Engineering, Technology, or Media careers side by side.`;
     }
-    return `Start in Discover to browse all 34 careers across 8 categories. Click any career name that sounds interesting to read a simple breakdown, then click "Choose as My Career Goal" when you find one you like.`;
+    return `Start in Discover by picking a broad area that makes you curious — like Science, Healthcare, Commerce, Arts & Law, Design, Core Engineering, Technology, or Media. Click any career name to see what it involves in plain language.`;
   }
 
   if (q.includes('roadmap') || q.includes('plan') || q.includes('step')) {
     if (!career) {
-      return `First, pick a career in Discover. As soon as you choose a career goal, Roadmap creates a personal 6-step plan showing what to learn, practice, and build in order.`;
+      return `Choose any career in Discover first. Roadmap immediately creates a 5-stage plan tailored to your education level (${edu.shortLabel}) that you can follow at your own pace.`;
     }
-    return `For ${career.title}, you have completed ${summary.roadmapCompletedTasks} of ${summary.roadmapTotalTasks} roadmap tasks (${summary.roadmapPercent}%). Open Roadmap and focus on checking off just one task in your current step this week.`;
+    return `For ${career.title}, you have finished ${summary.roadmapCompletedTasks} of ${summary.roadmapTotalTasks} roadmap tasks (${summary.roadmapPercent}%). Open Roadmap and focus on just one small task in your current stage at your own pace.`;
   }
 
   if (q.includes('learn') || q.includes('skill') || q.includes('course') || q.includes('resource')) {
     if (!career) {
-      return `Visit Learn to add skills you already know, or pick a career in Discover first so Learn can show you the exact beginner skills and free platforms (like freeCodeCamp, Khan Academy, Kaggle Learn, or Figma Learn) for that path.`;
+      return `Visit Learn to record skills you already have, or select a career in Discover so Learn can show you the right skills and public learning platforms (such as Khan Academy, OpenStax, MIT OCW, NPTEL, Figma Learn, or freeCodeCamp).`;
     }
     const nextSkills = career.requiredTechnicalSkills.slice(0, 3).map((s) => s.name).join(', ');
-    return `For ${career.title}, key skills to build include ${nextSkills}. Open the Learn tab to see which ones you already know, pick a free beginner platform, and check off activities as you practice.`;
+    return `For ${career.title}, helpful skills to build include ${nextSkills}. Open the Learn tab to explore matching public learning platforms and check off beginner exercises as you go.`;
   }
 
   if (q.includes('project') || q.includes('build') || q.includes('portfolio')) {
     if (!career) {
-      return `Open Build to add any school or personal project you are working on. Once you pick a career in Discover, Build will also suggest beginner project ideas made for that role.`;
+      return `Open Build to record any school, college, or personal project — whether it is an experiment, case study, article, design, model, or app.`;
     }
     const idea = career.suggestedBeginnerProjects[0];
     return idea
-      ? `A great beginner project for ${career.title} is "${idea.title}": ${idea.scope} Open the Build tab and click "Start This Project" to track your progress and add your GitHub or live link when done.`
-      : `Open the Build tab to start a beginner project for ${career.title} and showcase it in your portfolio.`;
+      ? `A great starter project for ${career.title} is "${idea.title}": ${idea.scope} Open Build and click "Start This Project" to track it and include it on your resume later.`
+      : `Open the Build tab to start a practical beginner project for ${career.title}.`;
   }
 
-  if (q.includes('resume') || q.includes('intern') || q.includes('job') || q.includes('apply')) {
-    return `Open Career Launchpad to see your student Resume & Profile preview (it automatically includes your skills and finished projects) and browse real student platforms like LinkedIn, Internshala, MLH, and GitHub Student Pack to look for opportunities.`;
+  if (q.includes('resume') || q.includes('cv') || q.includes('pdf') || q.includes('intern') || q.includes('scholarship') || q.includes('job') || q.includes('apply')) {
+    return `Open Career Launchpad to use the 3-step Resume Builder (it can import your profile, skills, and projects automatically and download a clean PDF) or browse real public platforms for Internships, Scholarships, Competitions, Student Programs, and Entry-Level Jobs.`;
   }
 
   return career
-    ? `Here is where you stand for ${career.title}: ${summary.roadmapPercent}% of your Roadmap done, ${summary.knownSkillsCount} skills tracked, and ${summary.completedProjectsCount} completed project(s). Your best next step right now: ${summary.nextAction.title}.`
-    : `Welcome to CareerOS! Your best next step right now is: ${summary.nextAction.title} — ${summary.nextAction.description}`;
+    ? `Here is a quick snapshot for ${career.title} (${edu.shortLabel}): ${summary.roadmapPercent}% of your Roadmap completed, ${summary.knownSkillsCount} skills saved, and ${summary.completedProjectsCount} completed project(s). Your best next step: ${summary.nextAction.title}.`
+    : `Welcome to CareerOS! For ${edu.shortLabel}, your best next step is: ${summary.nextAction.title} — ${summary.nextAction.description}`;
 }
