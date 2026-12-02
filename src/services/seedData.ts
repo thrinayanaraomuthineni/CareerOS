@@ -1,0 +1,205 @@
+import type { WorkspaceState } from '../types/domain';
+
+export function createInitialWorkspace(
+  nowIso: string = new Date().toISOString()
+): WorkspaceState {
+  const studentId = 'stu_local_primary';
+  const goalId = 'goal_primary_1';
+  const roadmapId = 'roadmap_primary_1';
+
+  return {
+    schemaVersion: 1,
+    studentProfile: {
+      id: studentId,
+      name: '',
+      college: '',
+      degree: '',
+      academicYear: '',
+      currentSkills: [],
+      interests: [],
+      preferredCareerDomains: [],
+      careerGoals: '',
+      preferredLearningStyle: '',
+      availableStudyHoursPerWeek: 10,
+      location: '',
+      onboardingCompleted: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    careerGoals: [
+      {
+        id: goalId,
+        studentId,
+        title: 'Define your target engineering or product career path',
+        targetDomain: 'Software Engineering',
+        targetTimelineMonths: 12,
+        status: 'draft',
+        priority: 'primary',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ],
+    skills: [
+      {
+        id: 'skill_sample_ts',
+        studentId,
+        name: 'TypeScript',
+        category: 'Technical',
+        proficiency: 58,
+        level: 'Developing',
+        source: 'illustrative',
+        lastUpdatedAt: nowIso,
+      },
+      {
+        id: 'skill_sample_python',
+        studentId,
+        name: 'Python',
+        category: 'Data & AI',
+        proficiency: 52,
+        level: 'Developing',
+        source: 'illustrative',
+        lastUpdatedAt: nowIso,
+      },
+      {
+        id: 'skill_sample_sql',
+        studentId,
+        name: 'SQL & Data Modeling',
+        category: 'Data & AI',
+        proficiency: 40,
+        level: 'Developing',
+        source: 'illustrative',
+        lastUpdatedAt: nowIso,
+      },
+      {
+        id: 'skill_sample_git',
+        studentId,
+        name: 'Git & System Workflows',
+        category: 'Engineering',
+        proficiency: 62,
+        level: 'Proficient',
+        source: 'illustrative',
+        lastUpdatedAt: nowIso,
+      },
+    ],
+    roadmap: {
+      id: roadmapId,
+      studentId,
+      goalId,
+      title: 'Career Engineering Blueprint (Preview)',
+      isPersonalized: false,
+      generationState: 'awaiting-generation',
+      completionPercent: 0,
+      updatedAt: nowIso,
+      milestones: [
+        {
+          id: 'ms_1',
+          roadmapId,
+          order: 1,
+          title: 'Baseline Profile & Domain Alignment',
+          phaseLabel: 'Stage 01 · Weeks 1–2',
+          summary:
+            'Establish academic baseline, core skills, and target career domain to calibrate your Career Twin.',
+          estimatedWeeks: 2,
+          status: 'in-progress',
+          linkedSkillNames: ['Profile Calibration', 'Domain Selection'],
+        },
+        {
+          id: 'ms_2',
+          roadmapId,
+          order: 2,
+          title: 'Close Priority Core Skill Gaps',
+          phaseLabel: 'Stage 02 · Weeks 3–8',
+          summary:
+            'Structured learning sprints mapped to high-leverage hiring competencies in your target role.',
+          estimatedWeeks: 6,
+          status: 'upcoming',
+          linkedSkillNames: ['Core Stack', 'Algorithms & Systems'],
+        },
+        {
+          id: 'ms_3',
+          roadmapId,
+          order: 3,
+          title: 'Ship Flagship Proof-of-Work Project',
+          phaseLabel: 'Stage 03 · Weeks 9–14',
+          summary:
+            'Architect, deploy, and document an end-to-end portfolio project demonstrating applied engineering judgment.',
+          estimatedWeeks: 6,
+          status: 'upcoming',
+          linkedSkillNames: ['Architecture', 'Deployment', 'Technical Writing'],
+        },
+        {
+          id: 'ms_4',
+          roadmapId,
+          order: 4,
+          title: 'Professional Identity & Internship Readiness',
+          phaseLabel: 'Stage 04 · Weeks 15–20',
+          summary:
+            'Align resume positioning, portfolio case studies, and targeted internship or fellowship applications.',
+          estimatedWeeks: 6,
+          status: 'upcoming',
+          linkedSkillNames: ['Resume Positioning', 'Interview Readiness'],
+        },
+      ],
+    },
+    learningProgress: [],
+    projects: [],
+    opportunities: [],
+    professionalProfile: {
+      id: 'prof_local_primary',
+      studentId,
+      headline: 'Student profile awaiting onboarding',
+      resumeReadyPercent: 0,
+      portfolioPublished: false,
+      linkedinConnected: false,
+      githubConnected: false,
+      updatedAt: nowIso,
+    },
+    jobApplications: [],
+    recommendations: [
+      {
+        id: 'rec_onboarding_primary',
+        studentId,
+        title: 'Complete your Student Career Profile',
+        rationale:
+          'Add your degree, current skills, target domains, and weekly study hours to replace illustrative baseline metrics with live calculations.',
+        impactLabel: 'Unlocks live readiness calibration',
+        actionLabel: 'Start Profile Onboarding',
+        actionType: 'open-onboarding',
+        priority: 'high',
+        source: 'system-rule',
+        createdAt: nowIso,
+      },
+    ],
+    activities: [
+      {
+        id: 'act_init_workspace',
+        studentId,
+        category: 'profile',
+        title: 'CareerOS workspace initialized',
+        detail:
+          'Shared data models and local development persistence layer are active and ready for onboarding.',
+        timestamp: nowIso,
+      },
+    ],
+    notifications: [
+      {
+        id: 'notif_onboarding',
+        title: 'Complete your profile onboarding',
+        body: 'Replace illustrative baseline scores with personalized Career Twin & Readiness calculations.',
+        timestamp: nowIso,
+        read: false,
+        openOnboarding: true,
+      },
+      {
+        id: 'notif_phase1',
+        title: 'Phase 1 Foundation Active',
+        body: 'Overview dashboard, shared student data architecture, and profile engine are ready for upcoming modules.',
+        timestamp: nowIso,
+        read: false,
+        actionModule: 'settings',
+      },
+    ],
+    storageProvider: 'local-api',
+    lastSyncedAt: nowIso,
+  };
+}

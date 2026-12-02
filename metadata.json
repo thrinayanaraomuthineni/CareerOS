@@ -1,0 +1,8 @@
+{
+  "name": "CareerOS — Your Career, Engineered.",
+  "description": "CareerOS is a modular career engineering platform for students to align skills, roadmaps, projects, and opportunities toward their target roles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
