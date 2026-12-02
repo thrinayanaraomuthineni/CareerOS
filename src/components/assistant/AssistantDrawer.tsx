@@ -226,7 +226,7 @@ export function AssistantDrawer() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Ask a question..."
-                className="flex-1 h-10 px-3.5 text-sm rounded-xl bg-white/90 border border-indigo-200/90 text-[#0B132B] placeholder:text-slate-500/80 focus:outline-none focus:bg-white focus:border-indigo-500 dark:bg-[#0D1533] dark:border-indigo-400/25 dark:text-white"
+                className="flex-1 h-10 px-3.5 text-sm rounded-xl bg-[#10152f] text-white placeholder:text-slate-400 border border-indigo-400/30 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 outline-none"
               />
               <button
                 type="submit"
