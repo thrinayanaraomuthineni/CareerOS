@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Download, Moon, RotateCcw, Sun, UserPen } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCareerOS } from '../../context/CareerOSContext';
-import { inspectFirebaseReadiness } from '../../services/firebaseConfig';
 import { ActionButton, Panel, SectionHeader } from '../ui/Primitives';
 
 export function SettingsView() {
@@ -12,12 +11,10 @@ export function SettingsView() {
     setThemeMode,
     openOnboarding,
     resetWorkspaceData,
-    systemReadiness,
     isSaving,
   } = useCareerOS();
 
   const [confirmReset, setConfirmReset] = useState(false);
-  const firebaseReport = inspectFirebaseReadiness();
   const { studentProfile } = workspace;
 
   const handleExportJson = () => {
@@ -27,7 +24,7 @@ export function SettingsView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `careeros-workspace-${studentProfile.id}.json`;
+    link.download = `careeros-my-data.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -37,51 +34,59 @@ export function SettingsView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="max-w-4xl mx-auto space-y-6"
+      className="max-w-3xl mx-auto space-y-6"
     >
-      {/* Profile summary */}
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B132B] dark:text-white font-display">
+          Settings
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Manage your profile, choose light or dark mode, and download or reset your saved progress.
+        </p>
+      </div>
+
+      {/* My Profile */}
       <Panel className="p-6">
         <SectionHeader
-          meta="Student Identity"
-          title="Profile & Career Calibration"
-          subtitle="Your student profile serves as the shared source of truth across all CareerOS modules."
+          title="My Profile"
+          subtitle="Your details are used to suggest matching careers and personalize your learning plan."
           action={
             <ActionButton variant="primary" size="sm" onClick={openOnboarding}>
               <UserPen className="w-4 h-4" />
               <span>
                 {studentProfile.onboardingCompleted
                   ? 'Edit Profile'
-                  : 'Complete Onboarding'}
+                  : 'Complete Profile'}
               </span>
             </ActionButton>
           }
         />
 
-        <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
+        <dl className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-5 text-sm">
           <div>
             <dt className="text-xs text-slate-500 dark:text-slate-400">Name</dt>
             <dd className="mt-1 font-medium text-[#0B132B] dark:text-slate-100">
-              {studentProfile.name || 'Not set'}
+              {studentProfile.name || 'Not added yet'}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500 dark:text-slate-400">
-              College & Degree
+              School / College
             </dt>
             <dd className="mt-1 font-medium text-[#0B132B] dark:text-slate-100">
               {studentProfile.college
                 ? `${studentProfile.degree} · ${studentProfile.college}`
-                : 'Not set'}
+                : 'Not added yet'}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500 dark:text-slate-400">
-              Study Bandwidth
+              Weekly Study Time
             </dt>
             <dd className="mt-1 font-mono tabular-nums font-medium text-[#0B132B] dark:text-slate-100">
               {studentProfile.onboardingCompleted
                 ? `${studentProfile.availableStudyHoursPerWeek} hrs/week`
-                : 'Illustrative baseline'}
+                : 'Not set yet'}
             </dd>
           </div>
         </dl>
@@ -90,9 +95,8 @@ export function SettingsView() {
       {/* Appearance */}
       <Panel className="p-6">
         <SectionHeader
-          meta="Interface"
-          title="Theme Preference"
-          subtitle="CareerOS uses a theme-ready token architecture. Light mode is the primary default."
+          title="Appearance"
+          subtitle="Choose how CareerOS looks on your screen."
         />
 
         <div className="mt-5 flex flex-wrap gap-3">
@@ -107,7 +111,7 @@ export function SettingsView() {
             }`}
           >
             <Sun className="w-4 h-4" />
-            <span>Light Theme</span>
+            <span>Light Mode</span>
           </button>
 
           <button
@@ -121,81 +125,28 @@ export function SettingsView() {
             }`}
           >
             <Moon className="w-4 h-4" />
-            <span>Dark Theme</span>
+            <span>Dark Mode</span>
           </button>
         </div>
       </Panel>
 
-      {/* Architecture & Integration Readiness */}
+      {/* My Saved Data */}
       <Panel className="p-6">
         <SectionHeader
-          meta="Architecture & Storage"
-          title="Data Layer & Integration Readiness"
-          subtitle="Phase 1 uses a replaceable local development data repository while Firebase Auth, Firestore, and server-side Gemini interfaces stand ready."
+          title="My Saved Data"
+          subtitle="Download a copy of your career goal, roadmap progress, skills, and projects, or start fresh anytime."
         />
 
-        <div className="mt-5 divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-          <div className="py-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-medium text-[#0B132B] dark:text-slate-100">
-                Active Persistence Layer
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Node.js Express `/api/workspace` + resilient browser cache
-              </p>
-            </div>
-            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              {systemReadiness.backendConnected
-                ? 'Local API active'
-                : 'Browser storage fallback'}
-            </span>
-          </div>
-
-          <div className="py-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-medium text-[#0B132B] dark:text-slate-100">
-                Firebase Authentication & Firestore
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {firebaseReport.isConfigured
-                  ? 'Environment configuration detected — ready for Firestore repository adapter'
-                  : 'Optional in Phase 1 — add VITE_FIREBASE_* keys when enabling cloud persistence'}
-              </p>
-            </div>
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              {firebaseReport.isConfigured
-                ? 'Configured'
-                : 'Awaiting configuration'}
-            </span>
-          </div>
-
-          <div className="py-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-medium text-[#0B132B] dark:text-slate-100">
-                Server-Side Gemini AI Interface
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Reserved `/api/ai/*` namespace — keys stay strictly server-side in `process.env.GEMINI_API_KEY`
-              </p>
-            </div>
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              {systemReadiness.geminiConfigured
-                ? 'Server key detected · Phase 2+ activation'
-                : 'Interface ready · Phase 2+'}
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <ActionButton variant="secondary" size="sm" onClick={handleExportJson}>
             <Download className="w-4 h-4" />
-            <span>Export Workspace JSON</span>
+            <span>Download My Data</span>
           </ActionButton>
 
           {confirmReset ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-slate-600 dark:text-slate-400">
-                Reset profile to illustrative baseline?
+                Clear all saved progress?
               </span>
               <ActionButton
                 variant="danger"
@@ -206,7 +157,7 @@ export function SettingsView() {
                   setConfirmReset(false);
                 }}
               >
-                Confirm Reset
+                Yes, Start Fresh
               </ActionButton>
               <ActionButton
                 variant="ghost"
@@ -223,7 +174,7 @@ export function SettingsView() {
               onClick={() => setConfirmReset(true)}
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Reset Local Workspace</span>
+              <span>Start Fresh</span>
             </ActionButton>
           )}
         </div>

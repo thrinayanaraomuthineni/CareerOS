@@ -1,8 +1,12 @@
 import React from 'react';
+import { BuildView } from './components/build/BuildView';
 import { DashboardView } from './components/dashboard/DashboardView';
+import { DiscoverView } from './components/discover/DiscoverView';
+import { LaunchpadView } from './components/launchpad/LaunchpadView';
 import { AppShell } from './components/layout/AppShell';
-import { ModuleComingSoonView } from './components/modules/ModuleComingSoonView';
+import { LearnView } from './components/learn/LearnView';
 import { ProfileOnboardingView } from './components/onboarding/ProfileOnboardingView';
+import { RoadmapView } from './components/roadmap/RoadmapView';
 import { SettingsView } from './components/settings/SettingsView';
 import { CareerOSProvider, useCareerOS } from './context/CareerOSContext';
 
@@ -13,15 +17,23 @@ function CareerOSContent() {
     return <ProfileOnboardingView />;
   }
 
-  if (activeModule === 'overview') {
-    return <DashboardView />;
+  switch (activeModule) {
+    case 'discover':
+      return <DiscoverView />;
+    case 'roadmap':
+      return <RoadmapView />;
+    case 'learn':
+      return <LearnView />;
+    case 'build':
+      return <BuildView />;
+    case 'launchpad':
+      return <LaunchpadView />;
+    case 'settings':
+      return <SettingsView />;
+    case 'overview':
+    default:
+      return <DashboardView />;
   }
-
-  if (activeModule === 'settings') {
-    return <SettingsView />;
-  }
-
-  return <ModuleComingSoonView moduleId={activeModule} />;
 }
 
 export default function App() {

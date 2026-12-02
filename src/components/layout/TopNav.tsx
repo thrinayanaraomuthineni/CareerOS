@@ -11,6 +11,7 @@ import {
   UserPen,
 } from 'lucide-react';
 import { getModuleConfig, NAVIGATION_MODULES } from '../../config/navigation';
+import { CAREER_CATALOG } from '../../data/careerCatalog';
 import { useCareerOS } from '../../context/CareerOSContext';
 
 interface TopNavProps {
@@ -70,7 +71,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
     };
   }, []);
 
-  const { studentProfile, skills } = workspace;
+  const { studentProfile } = workspace;
   const activeConfig = getModuleConfig(activeModule);
 
   const initials = useMemo(() => {
@@ -84,14 +85,14 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
 
-    const moduleMatches = NAVIGATION_MODULES.filter(
+    const sectionMatches = NAVIGATION_MODULES.filter(
       (m) =>
         m.label.toLowerCase().includes(q) ||
         m.tagline.toLowerCase().includes(q)
     ).map((m) => ({
       id: `mod_${m.id}`,
       label: m.label,
-      meta: m.implementedInPhase1 ? 'Workspace section' : m.plannedPhase,
+      meta: m.tagline,
       onSelect: () => {
         setActiveModule(m.id);
         setSearchQuery('');
@@ -99,25 +100,27 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
       },
     }));
 
-    const skillMatches = skills
-      .filter((s) => s.name.toLowerCase().includes(q))
-      .map((s) => ({
-        id: `skill_${s.id}`,
-        label: s.name,
-        meta: `Skill · ${s.proficiency}% ${s.level}`,
+    const careerMatches = CAREER_CATALOG.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) || c.domain.toLowerCase().includes(q)
+    )
+      .slice(0, 4)
+      .map((c) => ({
+        id: `career_${c.id}`,
+        label: c.title,
+        meta: `Career · ${c.domain}`,
         onSelect: () => {
-          setActiveModule('overview');
-          setSearchQuery('');
+          setActiveModule('discover');
           setSearchFocused(false);
         },
       }));
 
-    return [...moduleMatches, ...skillMatches].slice(0, 6);
-  }, [searchQuery, skills, setActiveModule, setSearchQuery]);
+    return [...sectionMatches, ...careerMatches].slice(0, 6);
+  }, [searchQuery, setActiveModule, setSearchQuery]);
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0D1322]/95 backdrop-blur-sm border-b border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-      {/* Left zone: mobile drawer button + contextual title */}
+      {/* Left zone: mobile drawer button + current section */}
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
@@ -141,17 +144,17 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
           <span className="font-display font-semibold text-[#0B132B] dark:text-white truncate">
             {isOnboardingOpen
               ? studentProfile.onboardingCompleted
-                ? 'Edit Student Profile'
-                : 'Student Onboarding'
+                ? 'Edit My Profile'
+                : 'My Profile'
               : activeConfig.label}
           </span>
         </div>
       </div>
 
-      {/* Center zone: Search interface */}
+      {/* Center zone: Quick Search */}
       <div ref={searchRef} className="relative flex-1 max-w-md hidden md:block">
         <label htmlFor="careeros-global-search" className="sr-only">
-          Search CareerOS modules and skills
+          Search careers or sections
         </label>
         <Search
           className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -163,7 +166,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => setSearchFocused(true)}
-          placeholder="Search modules, skills, or career domains..."
+          placeholder="Search careers or sections..."
           className="w-full h-10 pl-10 pr-4 text-sm rounded-lg bg-slate-50 border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 transition-colors"
         />
 
@@ -185,7 +188,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                       <span className="text-sm font-medium text-[#0B132B] dark:text-slate-100 truncate">
                         {item.label}
                       </span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
                         {item.meta}
                       </span>
                     </button>
@@ -194,7 +197,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
               </ul>
             ) : (
               <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                No modules or tracked skills match “{searchQuery.trim()}”.
+                No matches for “{searchQuery.trim()}”.
               </div>
             )}
           </div>
@@ -207,9 +210,11 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
           type="button"
           onClick={toggleTheme}
           aria-label={
-            theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'
+            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
           }
-          title={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+          title={
+            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+          }
           className="p-2 rounded-lg text-slate-600 hover:text-[#0B132B] hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           {theme === 'light' ? (
@@ -247,7 +252,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
             >
               <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[#0B132B] dark:text-white font-display">
-                  Notifications
+                  Updates
                 </h3>
                 {unreadNotificationsCount > 0 ? (
                   <button
@@ -311,7 +316,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
               setProfileMenuOpen((prev) => !prev);
               setNotificationsOpen(false);
             }}
-            aria-label="Open student profile menu"
+            aria-label="Open profile menu"
             aria-expanded={profileMenuOpen}
             className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
@@ -322,12 +327,12 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
               <span className="block text-xs font-semibold text-[#0B132B] dark:text-slate-100 truncate">
                 {studentProfile.onboardingCompleted
                   ? studentProfile.name
-                  : 'Student Profile'}
+                  : 'My Profile'}
               </span>
               <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {studentProfile.onboardingCompleted
-                  ? studentProfile.academicYear || 'Active Student'
-                  : 'Setup pending'}
+                  ? studentProfile.academicYear || 'Student'
+                  : 'Not set up yet'}
               </span>
             </span>
             <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
@@ -343,12 +348,12 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                 <p className="text-sm font-semibold text-[#0B132B] dark:text-white truncate">
                   {studentProfile.onboardingCompleted
                     ? studentProfile.name
-                    : 'Guest Student'}
+                    : 'Student Account'}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                   {studentProfile.onboardingCompleted
-                    ? `${studentProfile.college}`
-                    : 'Local Development Session'}
+                    ? studentProfile.college
+                    : 'Add your details anytime'}
                 </p>
               </div>
               <div className="p-1.5 space-y-0.5">
@@ -364,8 +369,8 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                   <UserPen className="w-4 h-4 text-slate-400" />
                   <span>
                     {studentProfile.onboardingCompleted
-                      ? 'Edit Student Profile'
-                      : 'Complete Onboarding'}
+                      ? 'Edit My Profile'
+                      : 'Complete My Profile'}
                   </span>
                 </button>
                 <button
@@ -378,7 +383,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 >
                   <Settings className="w-4 h-4 text-slate-400" />
-                  <span>Workspace Settings</span>
+                  <span>Settings</span>
                 </button>
                 <button
                   type="button"
@@ -390,7 +395,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>Reset Baseline Data</span>
+                  <span>Start Fresh</span>
                 </button>
               </div>
             </div>

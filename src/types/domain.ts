@@ -4,13 +4,12 @@ export type NavigationModuleId =
   | 'roadmap'
   | 'learn'
   | 'build'
-  | 'opportunities'
-  | 'identity'
-  | 'jobs'
-  | 'agent'
+  | 'launchpad'
   | 'settings';
 
 export type AcademicYear =
+  | 'High School (Class 9–10)'
+  | 'High School (Class 11–12)'
   | 'Freshman (Year 1)'
   | 'Sophomore (Year 2)'
   | 'Junior (Year 3)'
@@ -84,6 +83,8 @@ export interface CareerGoal {
   studentId: string;
   title: string;
   targetDomain: string;
+  targetCareerId?: string;
+  targetCareerTitle?: string;
   targetTimelineMonths: number;
   status: 'draft' | 'active' | 'achieved';
   priority: 'primary' | 'secondary';
@@ -98,8 +99,32 @@ export interface Skill {
   category: SkillCategory;
   proficiency: number; // 0-100
   level: ProficiencyLevel;
-  source: 'onboarding' | 'learning-module' | 'project-verified' | 'illustrative';
+  source:
+    | 'onboarding'
+    | 'learning-module'
+    | 'project-verified'
+    | 'illustrative'
+    | 'discover-gap';
+  targetProficiency?: number;
+  targetCareerId?: string;
   lastUpdatedAt: string;
+}
+
+export interface LearningResource {
+  id: string;
+  title: string;
+  platform: string;
+  url: string;
+  summary: string;
+  skillTags: string[];
+  free: boolean;
+}
+
+export interface RoadmapTask {
+  id: string;
+  title: string;
+  completed: boolean;
+  linkedSkillName?: string;
 }
 
 export interface RoadmapMilestone {
@@ -112,12 +137,16 @@ export interface RoadmapMilestone {
   estimatedWeeks: number;
   status: 'upcoming' | 'in-progress' | 'completed';
   linkedSkillNames: string[];
+  tasks?: RoadmapTask[];
+  resources?: LearningResource[];
 }
 
 export interface CareerRoadmap {
   id: string;
   studentId: string;
   goalId: string;
+  targetCareerId?: string;
+  targetCareerTitle?: string;
   title: string;
   isPersonalized: boolean;
   generationState: 'awaiting-generation' | 'generated';
@@ -130,10 +159,14 @@ export interface LearningProgress {
   id: string;
   studentId: string;
   skillId: string;
+  skillName?: string;
   moduleTitle: string;
+  platform?: string;
+  resourceUrl?: string;
   hoursLogged: number;
   targetHours: number;
   completionPercent: number;
+  completed?: boolean;
   lastStudiedAt: string;
 }
 
@@ -142,9 +175,14 @@ export interface Project {
   studentId: string;
   title: string;
   summary: string;
+  expectedOutcome?: string;
   status: 'planned' | 'in-progress' | 'published';
+  difficulty?: 'Beginner' | 'Intermediate';
+  careerId?: string;
   linkedSkillIds: string[];
+  skillsUsed?: string[];
   repositoryUrl?: string;
+  liveUrl?: string;
   updatedAt: string;
 }
 
@@ -163,6 +201,10 @@ export interface ProfessionalProfile {
   id: string;
   studentId: string;
   headline: string;
+  summary?: string;
+  githubUrl?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
   resumeReadyPercent: number;
   portfolioPublished: boolean;
   linkedinConnected: boolean;
@@ -176,7 +218,10 @@ export interface JobApplication {
   opportunityId?: string;
   company: string;
   roleTitle: string;
+  type?: 'Internship' | 'Job' | 'Competition' | 'Scholarship';
   stage: 'saved' | 'applied' | 'interview' | 'offer' | 'archived';
+  url?: string;
+  notes?: string;
   appliedAt?: string;
   updatedAt: string;
 }
@@ -198,7 +243,13 @@ export interface CareerRecommendation {
 export interface ActivityItem {
   id: string;
   studentId: string;
-  category: 'profile' | 'skill' | 'roadmap' | 'project' | 'opportunity';
+  category:
+    | 'profile'
+    | 'skill'
+    | 'roadmap'
+    | 'project'
+    | 'opportunity'
+    | 'discover';
   title: string;
   detail: string;
   timestamp: string;
@@ -238,6 +289,7 @@ export interface CareerTwinSkillMatch {
 }
 
 export interface CareerTwinComparison {
+  targetCareerId?: string;
   targetRoleTitle: string;
   targetDomain: string;
   alignmentPercent: number;
@@ -254,6 +306,121 @@ export interface WeeklyTrajectoryPoint {
   benchmarkHours: number;
 }
 
+export type CareerDomainName =
+  | 'Software Engineering'
+  | 'AI & Machine Learning'
+  | 'Data Science & Analytics'
+  | 'Product Management'
+  | 'Cloud & DevOps'
+  | 'Cybersecurity'
+  | 'UX & Product Design'
+  | 'FinTech & Quantitative';
+
+export type EntryBarrierLevel = 'Accessible' | 'Moderate' | 'Competitive' | 'High';
+
+export type SkillGapSeverity =
+  | 'Critical'
+  | 'High priority'
+  | 'Moderate'
+  | 'Already aligned';
+
+export interface CareerSkillRequirement {
+  name: string;
+  aliases: string[];
+  targetProficiency: number;
+  importance: 'critical' | 'high' | 'supporting';
+  whyItMatters: string;
+  suggestedLearningActivity: string;
+  suggestedPortfolioProject: string;
+}
+
+export interface CareerProgressionStep {
+  level: string;
+  title: string;
+  typicalExperience: string;
+  focus: string;
+}
+
+export interface CareerMarketContext {
+  demandLevel: 'Very High' | 'High' | 'Steady-High' | 'Selective-High';
+  demandSummary: string;
+  entryBarrier: EntryBarrierLevel;
+  typicalBeginnerBarriers: string[];
+  commonEntryRequirements: string[];
+  emergingTechnologies: string[];
+  datasetLabel: 'Curated CareerOS Reference Dataset (Non-Live Estimate)';
+}
+
+export interface CareerCatalogEntry {
+  id: string;
+  title: string;
+  domain: CareerDomainName;
+  shortDescription: string;
+  roleDescription: string;
+  dayToDayResponsibilities: string[];
+  requiredTechnicalSkills: CareerSkillRequirement[];
+  requiredSoftSkills: string[];
+  beginnerEntryRequirements: string[];
+  suggestedBeginnerProjects: Array<{
+    title: string;
+    scope: string;
+    skillsPracticed: string[];
+  }>;
+  careerProgression: CareerProgressionStep[];
+  relevantDegrees: string[];
+  adjacentDegrees: string[];
+  interestKeywords: string[];
+  goalKeywords: string[];
+  recommendedWeeklyHours: number;
+  estimatedRampWeeks: number;
+  bestLearningStyles: LearningStyle[];
+  marketContext: CareerMarketContext;
+}
+
+export interface CareerScoreDimensions {
+  skillAlignment: number; // weight 35%
+  interestAlignment: number; // weight 25%
+  academicAlignment: number; // weight 15%
+  careerGoalAlignment: number; // weight 15%
+  learningCapacityAlignment: number; // weight 10%
+}
+
+export interface CareerGapItem {
+  skillName: string;
+  severity: SkillGapSeverity;
+  currentProficiency: number;
+  targetProficiency: number;
+  whyItMatters: string;
+  suggestedLearningActivity: string;
+  suggestedPortfolioProject: string;
+}
+
+export interface CareerCompatibilityEvaluation {
+  career: CareerCatalogEntry;
+  overallScore: number; // 0-100
+  dimensions: CareerScoreDimensions;
+  matchingStrengths: string[];
+  missingRequirements: string[];
+  gapAnalysis: CareerGapItem[];
+  criticalGapCount: number;
+  missingSkillCount: number;
+  explanation: string;
+  confidenceLevel: 'Low' | 'Medium' | 'High';
+  dataCompletenessPercent: number;
+  isIllustrativeBaseline: boolean;
+  estimatedLearningWeeks: number;
+}
+
+export interface DiscoverState {
+  primaryCareerId: string | null;
+  savedCareerIds: string[];
+  comparedCareerIds: string[];
+  viewedCareerIds: string[];
+  transferredGapCareerId: string | null;
+  transferredGapSkills: string[];
+  lastUpdatedAt: string;
+}
+
 export interface WorkspaceState {
   schemaVersion: number;
   studentProfile: StudentProfile;
@@ -268,6 +435,7 @@ export interface WorkspaceState {
   recommendations: CareerRecommendation[];
   activities: ActivityItem[];
   notifications: NotificationItem[];
+  discoveryState: DiscoverState;
   storageProvider: 'local-api' | 'local-browser' | 'firestore';
   lastSyncedAt: string;
 }
@@ -277,5 +445,5 @@ export interface SystemReadinessStatus {
   storageMode: 'local-development' | 'firestore';
   firebaseConfigured: boolean;
   geminiConfigured: boolean;
-  phase: 'Phase 1 — Foundation';
+  phase: string;
 }

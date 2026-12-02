@@ -17,6 +17,28 @@ import { createInitialWorkspace } from './seedData';
 
 const STORAGE_KEY = 'careeros_workspace_v1';
 
+function hydrateWorkspaceDefaults(state: WorkspaceState): WorkspaceState {
+  const nowIso = state.lastSyncedAt || new Date().toISOString();
+  return {
+    ...state,
+    skills: Array.isArray(state.skills) ? state.skills : [],
+    learningProgress: Array.isArray(state.learningProgress) ? state.learningProgress : [],
+    projects: Array.isArray(state.projects) ? state.projects : [],
+    jobApplications: Array.isArray(state.jobApplications) ? state.jobApplications : [],
+    activities: Array.isArray(state.activities) ? state.activities : [],
+    notifications: Array.isArray(state.notifications) ? state.notifications : [],
+    discoveryState: state.discoveryState ?? {
+      primaryCareerId: null,
+      savedCareerIds: [],
+      comparedCareerIds: [],
+      viewedCareerIds: [],
+      transferredGapCareerId: null,
+      transferredGapSkills: [],
+      lastUpdatedAt: nowIso,
+    },
+  };
+}
+
 function readBrowserStorage(): WorkspaceState | null {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -26,7 +48,7 @@ function readBrowserStorage(): WorkspaceState | null {
     if (!parsed || typeof parsed !== 'object' || !parsed.studentProfile) {
       return null;
     }
-    return parsed;
+    return hydrateWorkspaceDefaults(parsed);
   } catch {
     return null;
   }
@@ -56,7 +78,9 @@ export class LocalDataRepository implements DataRepository {
         headers: { Accept: 'application/json' },
       });
       if (response.ok) {
-        const data = (await response.json()) as WorkspaceState;
+        const data = hydrateWorkspaceDefaults(
+          (await response.json()) as WorkspaceState
+        );
         writeBrowserStorage(data);
         return data;
       }
@@ -85,7 +109,9 @@ export class LocalDataRepository implements DataRepository {
         body: JSON.stringify(input),
       });
       if (response.ok) {
-        const updated = (await response.json()) as WorkspaceState;
+        const updated = hydrateWorkspaceDefaults(
+          (await response.json()) as WorkspaceState
+        );
         writeBrowserStorage(updated);
         return updated;
       }
@@ -111,7 +137,8 @@ export class LocalDataRepository implements DataRepository {
   }
 
   async saveWorkspace(state: WorkspaceState): Promise<WorkspaceState> {
-    writeBrowserStorage(state);
+    const normalized = hydrateWorkspaceDefaults(state);
+    writeBrowserStorage(normalized);
     try {
       const response = await fetch('/api/workspace', {
         method: 'PUT',
@@ -119,17 +146,19 @@ export class LocalDataRepository implements DataRepository {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify(state),
+        body: JSON.stringify(normalized),
       });
       if (response.ok) {
-        const saved = (await response.json()) as WorkspaceState;
+        const saved = hydrateWorkspaceDefaults(
+          (await response.json()) as WorkspaceState
+        );
         writeBrowserStorage(saved);
         return saved;
       }
     } catch {
       // Keep browser copy
     }
-    return state;
+    return normalized;
   }
 
   async resetWorkspace(): Promise<WorkspaceState> {
@@ -139,7 +168,9 @@ export class LocalDataRepository implements DataRepository {
         headers: { Accept: 'application/json' },
       });
       if (response.ok) {
-        const fresh = (await response.json()) as WorkspaceState;
+        const fresh = hydrateWorkspaceDefaults(
+          (await response.json()) as WorkspaceState
+        );
         writeBrowserStorage(fresh);
         return fresh;
       }
@@ -167,7 +198,7 @@ export class LocalDataRepository implements DataRepository {
           storageMode: firebase.isConfigured ? 'firestore' : 'local-development',
           firebaseConfigured: firebase.isConfigured,
           geminiConfigured: Boolean(payload.geminiConfigured),
-          phase: 'Phase 1 — Foundation',
+          phase: 'CareerOS Active',
         };
       }
     } catch {
@@ -179,7 +210,7 @@ export class LocalDataRepository implements DataRepository {
       storageMode: 'local-development',
       firebaseConfigured: firebase.isConfigured,
       geminiConfigured: false,
-      phase: 'Phase 1 — Foundation',
+      phase: 'CareerOS Active',
     };
   }
 }
@@ -195,7 +226,7 @@ export class LocalAuthService implements AuthService {
     return {
       uid: 'stu_local_primary',
       email: null,
-      displayName: 'Local Development Session',
+      displayName: 'Student Account',
       provider: this.isFirebaseConfigured ? 'firebase' : 'local-dev',
     };
   }

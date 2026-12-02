@@ -1,3 +1,4 @@
+import { getCareerById } from '../data/careerCatalog';
 import type {
   AcademicYear,
   CareerGoal,
@@ -17,6 +18,8 @@ import type {
 } from '../types/domain';
 
 export const ACADEMIC_YEARS: readonly AcademicYear[] = [
+  'High School (Class 9–10)',
+  'High School (Class 11–12)',
   'Freshman (Year 1)',
   'Sophomore (Year 2)',
   'Junior (Year 3)',
@@ -158,20 +161,20 @@ export function validateStudentProfileInput(
   }
 
   if (!input.college.trim() || input.college.trim().length < 2) {
-    errors.college = 'Enter your university or college name.';
+    errors.college = 'Enter your school or college name.';
   }
 
   if (!input.degree.trim() || input.degree.trim().length < 2) {
-    errors.degree = 'Specify your degree or major (e.g., B.S. Computer Science).';
+    errors.degree = 'Specify your class, grade, or degree (e.g., Class 10 or B.S. Computer Science).';
   }
 
   if (!input.academicYear || !ACADEMIC_YEARS.includes(input.academicYear)) {
-    errors.academicYear = 'Select your current academic year.';
+    errors.academicYear = 'Select your current academic level.';
   }
 
   const skills = normalizeTagList(input.currentSkills);
   if (skills.length === 0) {
-    errors.currentSkills = 'Add at least one current skill to calibrate Career Twin.';
+    errors.currentSkills = 'Add at least one skill you know or are learning.';
   }
 
   const interests = normalizeTagList(input.interests);
@@ -181,12 +184,12 @@ export function validateStudentProfileInput(
 
   const domains = normalizeTagList(input.preferredCareerDomains);
   if (domains.length === 0) {
-    errors.preferredCareerDomains = 'Select at least one preferred career domain.';
+    errors.preferredCareerDomains = 'Select at least one career category that interests you.';
   }
 
   if (!input.careerGoals.trim() || input.careerGoals.trim().length < 12) {
     errors.careerGoals =
-      'Describe your career goal in at least 12 characters so CareerOS can tailor benchmarks.';
+      'Write at least 12 characters about what you hope to learn or become.';
   } else if (input.careerGoals.trim().length > 360) {
     errors.careerGoals = 'Keep your career goal summary under 360 characters.';
   }
@@ -261,6 +264,8 @@ function estimateBaselineSkillProficiency(
   index: number
 ): number {
   const yearBonusMap: Record<string, number> = {
+    'High School (Class 9–10)': 38,
+    'High School (Class 11–12)': 42,
     'Freshman (Year 1)': 44,
     'Sophomore (Year 2)': 52,
     'Junior (Year 3)': 60,
@@ -313,20 +318,36 @@ export function buildSkillsFromProfile(
 
 export function buildCareerTwinComparison(
   profile: StudentProfile,
-  skills: Skill[]
+  skills: Skill[],
+  primaryCareerId?: string | null
 ): CareerTwinComparison {
+  const selectedCareer = getCareerById(primaryCareerId);
   const primaryDomain =
-    profile.preferredCareerDomains[0] || 'Software Engineering';
-  const benchmark =
+    selectedCareer?.domain ||
+    profile.preferredCareerDomains[0] ||
+    'Software Engineering';
+  const domainBenchmark =
     DOMAIN_BENCHMARKS[primaryDomain] ?? DOMAIN_BENCHMARKS['Software Engineering'];
+
+  const targetRoleTitle = selectedCareer?.title ?? domainBenchmark.roleTitle;
+  const requiredSkills = selectedCareer
+    ? selectedCareer.requiredTechnicalSkills.map((s) => ({
+        name: s.name,
+        targetLevel: s.targetProficiency,
+        aliases: s.aliases,
+      }))
+    : domainBenchmark.requiredSkills;
 
   const isIllustrativeBaseline = !profile.onboardingCompleted;
 
-  const activeSkills = isIllustrativeBaseline
-    ? skills
-    : skills.filter((s) => s.source !== 'illustrative');
+  // Exclude 0% transferred discover-gap targets from demonstrated skill inventory
+  const activeSkills = skills.filter((s) => {
+    if (s.source === 'discover-gap') return false;
+    if (!isIllustrativeBaseline && s.source === 'illustrative') return false;
+    return true;
+  });
 
-  const matches: CareerTwinSkillMatch[] = benchmark.requiredSkills.map((req) => {
+  const matches: CareerTwinSkillMatch[] = requiredSkills.map((req) => {
     const aliases = [req.name.toLowerCase(), ...(req.aliases ?? [])];
     const found = activeSkills.find((userSkill) => {
       const lower = userSkill.name.toLowerCase();
@@ -367,7 +388,8 @@ export function buildCareerTwinComparison(
     : Math.round(rawAlignment * 100);
 
   return {
-    targetRoleTitle: benchmark.roleTitle,
+    targetCareerId: selectedCareer?.id,
+    targetRoleTitle,
     targetDomain: primaryDomain,
     alignmentPercent,
     isIllustrativeBaseline,
@@ -375,10 +397,12 @@ export function buildCareerTwinComparison(
     matchedSkills,
     skillGaps,
     readinessNote: isIllustrativeBaseline
-      ? 'Illustrative role benchmark shown. Complete onboarding to map your actual skills against target requirements.'
+      ? selectedCareer
+        ? `Target role set to ${selectedCareer.title} (${selectedCareer.domain}). Complete onboarding to map your actual skills against these requirements.`
+        : 'Illustrative role benchmark shown. Complete onboarding to map your actual skills against target requirements.'
       : skillGaps.length === 0
-      ? `Strong foundational coverage across ${primaryDomain}. Ready for AI-calibrated project & interview benchmarks in upcoming modules.`
-      : `${skillGaps.length} priority skill gap${skillGaps.length > 1 ? 's' : ''} identified for ${benchmark.roleTitle}. Future AI Career Twin analysis will rank these by hiring demand.`,
+      ? `Strong foundational coverage for ${targetRoleTitle}. Ready for portfolio projects and interview preparation in upcoming modules.`
+      : `${skillGaps.length} priority skill gap${skillGaps.length > 1 ? 's' : ''} identified for ${targetRoleTitle}. Explore Discover for tailored learning activities and projects.`,
   };
 }
 
@@ -445,10 +469,14 @@ export function calculateCareerReadiness(
     (profileChecks.filter(Boolean).length / profileChecks.length) * 100
   );
 
-  const twin = buildCareerTwinComparison(studentProfile, skills);
+  const primaryCareerId = workspace.discoveryState?.primaryCareerId ?? null;
+  const demonstratedSkills = skills.filter(
+    (s) => s.source !== 'discover-gap' && s.source !== 'illustrative'
+  );
+  const twin = buildCareerTwinComparison(studentProfile, skills, primaryCareerId);
   const skillScore = Math.max(
     twin.alignmentPercent,
-    Math.min(75, skills.length * 14)
+    Math.min(75, demonstratedSkills.length * 14)
   );
 
   // Study commitment scales smoothly up to 15 hrs/week -> 100
@@ -484,7 +512,7 @@ export function calculateCareerReadiness(
     overallScore,
     isIllustrativeBaseline: false,
     statusLabel,
-    summary: `Calculated from ${studentProfile.name}'s saved profile, ${skills.length} tracked skills, and ${studentProfile.availableStudyHoursPerWeek} hrs/week commitment toward ${twin.targetDomain}.`,
+    summary: `Calculated from ${studentProfile.name}'s saved profile, ${demonstratedSkills.length} demonstrated skills, and ${studentProfile.availableStudyHoursPerWeek} hrs/week commitment toward ${twin.targetRoleTitle}.`,
     factors: [
       {
         id: 'factor_profile',
@@ -543,19 +571,41 @@ export function buildNextBestMove(
     };
   }
 
-  const twin = buildCareerTwinComparison(studentProfile, skills);
+  const twin = buildCareerTwinComparison(
+    studentProfile,
+    skills,
+    workspace.discoveryState?.primaryCareerId ?? null
+  );
   const topGap = twin.skillGaps[0];
+
+  if (!workspace.discoveryState?.primaryCareerId) {
+    return {
+      id: 'rec_discover_primary',
+      studentId: studentProfile.id,
+      title: topGap
+        ? `Close priority gap: ${topGap.skillName} or compare paths in Discover`
+        : 'Compare top-matching career paths in Discover',
+      rationale: `Evaluate all 34 roles across 8 domains using your saved profile (${studentProfile.currentSkills.length} skills, ${studentProfile.availableStudyHoursPerWeek} hrs/week) and lock in a primary target career for your Career Twin and Roadmap.`,
+      impactLabel: 'Personalizes Career Twin & Roadmap',
+      actionLabel: 'Open Career Discover',
+      actionType: 'navigate-module',
+      targetModule: 'discover',
+      priority: 'high',
+      source: 'system-rule',
+      createdAt: nowIso,
+    };
+  }
 
   if (topGap) {
     return {
       id: `rec_gap_${topGap.skillName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
       studentId: studentProfile.id,
       title: `Close priority gap: ${topGap.skillName}`,
-      rationale: `Your target role (${twin.targetRoleTitle}) expects ~${topGap.requiredLevel}% proficiency in ${topGap.skillName}. With ${studentProfile.availableStudyHoursPerWeek} hrs/week via ${studentProfile.preferredLearningStyle}, closing this gap lifts your Career Twin match fastest.`,
+      rationale: `Your selected target career (${twin.targetRoleTitle}) expects ~${topGap.requiredLevel}% proficiency in ${topGap.skillName}. With ${studentProfile.availableStudyHoursPerWeek} hrs/week via ${studentProfile.preferredLearningStyle}, closing this gap lifts your Career Twin match fastest.`,
       impactLabel: `Target benchmark +${Math.round(topGap.requiredLevel * 0.25)} pts alignment`,
-      actionLabel: 'Preview Roadmap Module',
+      actionLabel: 'Review Gaps in Discover',
       actionType: 'navigate-module',
-      targetModule: 'roadmap',
+      targetModule: 'discover',
       priority: 'high',
       source: 'system-rule',
       createdAt: nowIso,
@@ -616,20 +666,33 @@ export function syncProfileIntoWorkspace(
     updatedAt: nowIso,
   };
 
-  const updatedSkills = buildSkillsFromProfile(
+  const demonstratedSkills = buildSkillsFromProfile(
     updatedProfile,
-    prev.skills,
+    prev.skills.filter((s) => s.source !== 'discover-gap'),
     nowIso
   );
+  const demonstratedLower = new Set(
+    demonstratedSkills.map((s) => s.name.toLowerCase())
+  );
+  const retainedGapSkills = prev.skills.filter(
+    (s) =>
+      s.source === 'discover-gap' && !demonstratedLower.has(s.name.toLowerCase())
+  );
+  const updatedSkills = [...demonstratedSkills, ...retainedGapSkills];
 
+  const selectedCareer = getCareerById(prev.discoveryState?.primaryCareerId);
   const primaryDomain =
-    updatedProfile.preferredCareerDomains[0] || 'Software Engineering';
+    selectedCareer?.domain ||
+    updatedProfile.preferredCareerDomains[0] ||
+    'Software Engineering';
 
   const primaryGoal: CareerGoal = {
     id: prev.careerGoals[0]?.id ?? 'goal_primary_1',
     studentId: updatedProfile.id,
     title: updatedProfile.careerGoals,
     targetDomain: primaryDomain,
+    targetCareerId: selectedCareer?.id,
+    targetCareerTitle: selectedCareer?.title,
     targetTimelineMonths: 12,
     status: 'active',
     priority: 'primary',
@@ -640,13 +703,17 @@ export function syncProfileIntoWorkspace(
   const updatedRoadmap = {
     ...prev.roadmap,
     goalId: primaryGoal.id,
-    title: `${primaryDomain} — Foundation Blueprint`,
+    targetCareerId: selectedCareer?.id,
+    targetCareerTitle: selectedCareer?.title,
+    title: selectedCareer
+      ? `${selectedCareer.title} — Career Blueprint (${selectedCareer.domain})`
+      : `${primaryDomain} — Foundation Blueprint`,
     updatedAt: nowIso,
   };
 
   const updatedProfessionalProfile = {
     ...prev.professionalProfile,
-    headline: `${updatedProfile.degree} Student at ${updatedProfile.college} · Targeting ${primaryDomain}`,
+    headline: `${updatedProfile.degree} Student at ${updatedProfile.college} · Targeting ${selectedCareer?.title ?? primaryDomain}`,
     resumeReadyPercent: Math.max(prev.professionalProfile.resumeReadyPercent, 35),
     updatedAt: nowIso,
   };

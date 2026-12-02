@@ -6,19 +6,50 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { getCareerById } from '../data/careerCatalog';
 import {
   buildCareerTwinComparison,
   buildNextBestMove,
   buildWeeklyStudySeries,
   calculateCareerReadiness,
 } from '../domain/careerEngine';
+import {
+  type DomainSummaryMetric,
+  evaluateAllCareers,
+  normalizeDiscoverState,
+  recordViewedCareerInWorkspace,
+  selectPrimaryCareerInWorkspace,
+  summarizeDomains,
+  toggleSavedCareerInWorkspace,
+  transferSkillGapsToWorkspace,
+} from '../domain/discoverEngine';
+import {
+  addApplicationInWorkspace,
+  addProjectInWorkspace,
+  addSkillInWorkspace,
+  type ApplicationInput,
+  computeStudentDashboardSummary,
+  deleteApplicationInWorkspace,
+  deleteProjectInWorkspace,
+  type ProjectInput,
+  type StudentDashboardSummary,
+  toggleLearningActivityInWorkspace,
+  toggleRoadmapTaskInWorkspace,
+  updateApplicationStageInWorkspace,
+  updateProfessionalProfileInWorkspace,
+  updateProjectInWorkspace,
+} from '../domain/journeyEngine';
 import { careerRepository } from '../services/localRepository';
 import { createInitialWorkspace } from '../services/seedData';
 import type {
+  CareerCatalogEntry,
+  CareerCompatibilityEvaluation,
   CareerReadinessBreakdown,
   CareerRecommendation,
   CareerTwinComparison,
+  JobApplication,
   NavigationModuleId,
+  ProfessionalProfile,
   StudentProfileInput,
   SystemReadinessStatus,
   WeeklyTrajectoryPoint,
@@ -38,6 +69,9 @@ interface CareerOSContextValue {
   isOnboardingOpen: boolean;
   openOnboarding: () => void;
   closeOnboarding: () => void;
+  isAssistantOpen: boolean;
+  openAssistant: () => void;
+  closeAssistant: () => void;
   saveStudentProfile: (input: StudentProfileInput) => Promise<boolean>;
   resetWorkspaceData: () => Promise<void>;
   markAllNotificationsRead: () => void;
@@ -53,12 +87,69 @@ interface CareerOSContextValue {
   careerTwin: CareerTwinComparison;
   nextBestMove: CareerRecommendation;
   weeklySeries: WeeklyTrajectoryPoint[];
+  dashboardSummary: StudentDashboardSummary;
   unreadNotificationsCount: number;
+  // Discover state & actions
+  discoverEvaluations: CareerCompatibilityEvaluation[];
+  domainSummaries: DomainSummaryMetric[];
+  primaryCareer: CareerCatalogEntry | undefined;
+  toggleSaveCareer: (careerId: string) => Promise<void>;
+  toggleCompareCareer: (careerId: string) => void;
+  clearCompareCareers: () => void;
+  selectPrimaryCareer: (careerId: string) => Promise<void>;
+  transferSkillGaps: (careerId: string) => Promise<void>;
+  markCareerViewed: (careerId: string) => void;
+  // Roadmap, Learn, Build & Launchpad interconnected actions
+  toggleRoadmapTask: (milestoneId: string, taskId: string) => void;
+  addKnownSkill: (skillName: string) => void;
+  toggleLearningActivity: (input: {
+    id: string;
+    skillName: string;
+    moduleTitle: string;
+    platform?: string;
+    resourceUrl?: string;
+  }) => void;
+  addProject: (input: ProjectInput) => void;
+  updateProject: (projectId: string, patch: Partial<ProjectInput>) => void;
+  deleteProject: (projectId: string) => void;
+  addApplication: (input: ApplicationInput) => void;
+  updateApplicationStage: (appId: string, stage: JobApplication['stage']) => void;
+  deleteApplication: (appId: string) => void;
+  updateProfessionalProfile: (
+    patch: Partial<
+      Pick<
+        ProfessionalProfile,
+        'headline' | 'summary' | 'githubUrl' | 'linkedinUrl' | 'portfolioUrl'
+      >
+    >
+  ) => void;
 }
 
 const THEME_STORAGE_KEY = 'careeros_theme_v1';
 
 const CareerOSContext = createContext<CareerOSContextValue | null>(null);
+
+async function postDiscoverMutation(
+  endpoint: string,
+  careerId: string
+): Promise<WorkspaceState | null> {
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ careerId }),
+    });
+    if (res.ok) {
+      return (await res.json()) as WorkspaceState;
+    }
+  } catch {
+    // Graceful fallback handled by caller
+  }
+  return null;
+}
 
 export function CareerOSProvider({ children }: { children: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() =>
@@ -71,6 +162,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
   const [activeModule, setActiveModuleState] =
     useState<NavigationModuleId>('overview');
   const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
@@ -85,7 +177,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     storageMode: 'local-development',
     firebaseConfigured: false,
     geminiConfigured: false,
-    phase: 'Phase 1 — Foundation',
+    phase: 'CareerOS Active',
   });
 
   useEffect(() => {
@@ -120,7 +212,7 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
         setErrorMessage(
           err instanceof Error
             ? err.message
-            : 'Unable to load workspace state.'
+            : 'Unable to load your saved progress.'
         );
       } finally {
         if (active) setIsLoading(false);
@@ -147,6 +239,9 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     setIsOnboardingOpen(false);
   }, []);
 
+  const openAssistant = useCallback(() => setIsAssistantOpen(true), []);
+  const closeAssistant = useCallback(() => setIsAssistantOpen(false), []);
+
   const saveStudentProfile = useCallback(
     async (input: StudentProfileInput): Promise<boolean> => {
       setIsSaving(true);
@@ -157,12 +252,12 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
         setIsOnboardingOpen(false);
         setActiveModuleState('overview');
         setStatusBanner(
-          'Profile saved. Career Readiness Index, Career Twin, and Skill Intelligence have been updated.'
+          'Profile saved! Your career suggestions, learning plan, and resume summary are now updated.'
         );
         return true;
       } catch (err) {
         setErrorMessage(
-          err instanceof Error ? err.message : 'Unable to save student profile.'
+          err instanceof Error ? err.message : 'Unable to save your profile.'
         );
         return false;
       } finally {
@@ -180,12 +275,10 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
       setWorkspace(fresh);
       setIsOnboardingOpen(false);
       setActiveModuleState('overview');
-      setStatusBanner(
-        'Workspace reset to the illustrative Phase 1 baseline state.'
-      );
+      setStatusBanner('Started fresh! Your profile and progress have been cleared.');
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Unable to reset workspace.'
+        err instanceof Error ? err.message : 'Unable to reset your data.'
       );
     } finally {
       setIsSaving(false);
@@ -216,6 +309,266 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // =========================================================================
+  // Discover Interconnected Actions
+  // =========================================================================
+
+  const toggleSaveCareer = useCallback(async (careerId: string) => {
+    const career = getCareerById(careerId);
+    if (!career) return;
+
+    const serverUpdated = await postDiscoverMutation('/api/discover/save', careerId);
+    if (serverUpdated) {
+      setWorkspace(serverUpdated);
+      void careerRepository.saveWorkspace(serverUpdated);
+      const isNowSaved = serverUpdated.discoveryState.savedCareerIds.includes(careerId);
+      setStatusBanner(
+        isNowSaved
+          ? `Saved ${career.title} to your shortlist.`
+          : `Removed ${career.title} from your saved careers.`
+      );
+      return;
+    }
+
+    setWorkspace((prev) => {
+      const next = toggleSavedCareerInWorkspace(prev, careerId);
+      void careerRepository.saveWorkspace(next);
+      const isNowSaved = next.discoveryState.savedCareerIds.includes(careerId);
+      setStatusBanner(
+        isNowSaved
+          ? `Saved ${career.title} to your shortlist.`
+          : `Removed ${career.title} from your saved careers.`
+      );
+      return next;
+    });
+  }, []);
+
+  const toggleCompareCareer = useCallback((careerId: string) => {
+    const career = getCareerById(careerId);
+    if (!career) return;
+
+    setWorkspace((prev) => {
+      const current = normalizeDiscoverState(prev.discoveryState);
+      const exists = current.comparedCareerIds.includes(careerId);
+      if (!exists && current.comparedCareerIds.length >= 3) {
+        setStatusBanner(
+          'You can compare up to 3 careers at a time. Remove one before adding another.'
+        );
+        return prev;
+      }
+      const comparedCareerIds = exists
+        ? current.comparedCareerIds.filter((id) => id !== careerId)
+        : [...current.comparedCareerIds, careerId];
+
+      const next: WorkspaceState = {
+        ...prev,
+        discoveryState: {
+          ...current,
+          comparedCareerIds,
+          lastUpdatedAt: new Date().toISOString(),
+        },
+      };
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+  }, []);
+
+  const clearCompareCareers = useCallback(() => {
+    setWorkspace((prev) => {
+      const current = normalizeDiscoverState(prev.discoveryState);
+      const next: WorkspaceState = {
+        ...prev,
+        discoveryState: {
+          ...current,
+          comparedCareerIds: [],
+          lastUpdatedAt: new Date().toISOString(),
+        },
+      };
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+  }, []);
+
+  const selectPrimaryCareer = useCallback(async (careerId: string) => {
+    const career = getCareerById(careerId);
+    if (!career) return;
+    setIsSaving(true);
+    try {
+      const serverUpdated = await postDiscoverMutation(
+        '/api/discover/select-primary',
+        careerId
+      );
+      if (serverUpdated) {
+        setWorkspace(serverUpdated);
+        void careerRepository.saveWorkspace(serverUpdated);
+      } else {
+        setWorkspace((prev) => {
+          const next = selectPrimaryCareerInWorkspace(prev, careerId);
+          void careerRepository.saveWorkspace(next);
+          return next;
+        });
+      }
+      setStatusBanner(
+        `${career.title} is now your career goal! Your Roadmap, Learn skills, and Build projects are ready.`
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }, []);
+
+  const transferSkillGaps = useCallback(async (careerId: string) => {
+    const career = getCareerById(careerId);
+    if (!career) return;
+    setIsSaving(true);
+    try {
+      const serverUpdated = await postDiscoverMutation(
+        '/api/discover/transfer-gaps',
+        careerId
+      );
+      if (serverUpdated) {
+        setWorkspace(serverUpdated);
+        void careerRepository.saveWorkspace(serverUpdated);
+      } else {
+        setWorkspace((prev) => {
+          const next = transferSkillGapsToWorkspace(prev, careerId);
+          void careerRepository.saveWorkspace(next);
+          return next;
+        });
+      }
+      setStatusBanner(`Added skills to learn for ${career.title} in Learn.`);
+    } finally {
+      setIsSaving(false);
+    }
+  }, []);
+
+  const markCareerViewed = useCallback((careerId: string) => {
+    setWorkspace((prev) => {
+      const current = normalizeDiscoverState(prev.discoveryState);
+      if (current.viewedCareerIds.includes(careerId)) return prev;
+      const next = recordViewedCareerInWorkspace(prev, careerId);
+      void postDiscoverMutation('/api/discover/view', careerId);
+      return next;
+    });
+  }, []);
+
+  // =========================================================================
+  // Roadmap, Learn, Build & Career Launchpad Actions
+  // =========================================================================
+
+  const toggleRoadmapTask = useCallback((milestoneId: string, taskId: string) => {
+    setWorkspace((prev) => {
+      const next = toggleRoadmapTaskInWorkspace(prev, milestoneId, taskId);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+  }, []);
+
+  const addKnownSkill = useCallback((skillName: string) => {
+    const cleaned = skillName.trim();
+    if (!cleaned) return;
+    setWorkspace((prev) => {
+      const next = addSkillInWorkspace(prev, cleaned);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+    setStatusBanner(`Added "${cleaned}" to your skills.`);
+  }, []);
+
+  const toggleLearningActivity = useCallback(
+    (input: {
+      id: string;
+      skillName: string;
+      moduleTitle: string;
+      platform?: string;
+      resourceUrl?: string;
+    }) => {
+      setWorkspace((prev) => {
+        const next = toggleLearningActivityInWorkspace(prev, input);
+        void careerRepository.saveWorkspace(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const addProject = useCallback((input: ProjectInput) => {
+    if (!input.title.trim()) return;
+    setWorkspace((prev) => {
+      const next = addProjectInWorkspace(prev, input);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+    setStatusBanner(`Added "${input.title.trim()}" to your projects.`);
+  }, []);
+
+  const updateProject = useCallback(
+    (projectId: string, patch: Partial<ProjectInput>) => {
+      setWorkspace((prev) => {
+        const next = updateProjectInWorkspace(prev, projectId, patch);
+        void careerRepository.saveWorkspace(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const deleteProject = useCallback((projectId: string) => {
+    setWorkspace((prev) => {
+      const next = deleteProjectInWorkspace(prev, projectId);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+    setStatusBanner('Project removed.');
+  }, []);
+
+  const addApplication = useCallback((input: ApplicationInput) => {
+    if (!input.company.trim() || !input.roleTitle.trim()) return;
+    setWorkspace((prev) => {
+      const next = addApplicationInWorkspace(prev, input);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+    setStatusBanner(`Saved "${input.roleTitle.trim()}" to your tracked opportunities.`);
+  }, []);
+
+  const updateApplicationStage = useCallback(
+    (appId: string, stage: JobApplication['stage']) => {
+      setWorkspace((prev) => {
+        const next = updateApplicationStageInWorkspace(prev, appId, stage);
+        void careerRepository.saveWorkspace(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const deleteApplication = useCallback((appId: string) => {
+    setWorkspace((prev) => {
+      const next = deleteApplicationInWorkspace(prev, appId);
+      void careerRepository.saveWorkspace(next);
+      return next;
+    });
+  }, []);
+
+  const updateProfessionalProfile = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          ProfessionalProfile,
+          'headline' | 'summary' | 'githubUrl' | 'linkedinUrl' | 'portfolioUrl'
+        >
+      >
+    ) => {
+      setWorkspace((prev) => {
+        const next = updateProfessionalProfileInWorkspace(prev, patch);
+        void careerRepository.saveWorkspace(next);
+        return next;
+      });
+      setStatusBanner('Saved your resume & profile details.');
+    },
+    []
+  );
+
   const clearStatusBanner = useCallback(() => setStatusBanner(null), []);
 
   const toggleTheme = useCallback(() => {
@@ -232,8 +585,17 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
   );
 
   const careerTwin = useMemo(
-    () => buildCareerTwinComparison(workspace.studentProfile, workspace.skills),
-    [workspace.studentProfile, workspace.skills]
+    () =>
+      buildCareerTwinComparison(
+        workspace.studentProfile,
+        workspace.skills,
+        workspace.discoveryState?.primaryCareerId ?? null
+      ),
+    [
+      workspace.studentProfile,
+      workspace.skills,
+      workspace.discoveryState?.primaryCareerId,
+    ]
   );
 
   const nextBestMove = useMemo(
@@ -251,6 +613,26 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     [workspace.notifications]
   );
 
+  const discoverEvaluations = useMemo(
+    () => evaluateAllCareers(workspace.studentProfile, workspace.skills),
+    [workspace.studentProfile, workspace.skills]
+  );
+
+  const domainSummaries = useMemo(
+    () => summarizeDomains(discoverEvaluations),
+    [discoverEvaluations]
+  );
+
+  const primaryCareer = useMemo(
+    () => getCareerById(workspace.discoveryState?.primaryCareerId),
+    [workspace.discoveryState?.primaryCareerId]
+  );
+
+  const dashboardSummary = useMemo(
+    () => computeStudentDashboardSummary(workspace, primaryCareer),
+    [workspace, primaryCareer]
+  );
+
   const value: CareerOSContextValue = {
     workspace,
     isLoading,
@@ -262,6 +644,9 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     isOnboardingOpen,
     openOnboarding,
     closeOnboarding,
+    isAssistantOpen,
+    openAssistant,
+    closeAssistant,
     saveStudentProfile,
     resetWorkspaceData,
     markAllNotificationsRead,
@@ -277,7 +662,27 @@ export function CareerOSProvider({ children }: { children: React.ReactNode }) {
     careerTwin,
     nextBestMove,
     weeklySeries,
+    dashboardSummary,
     unreadNotificationsCount,
+    discoverEvaluations,
+    domainSummaries,
+    primaryCareer,
+    toggleSaveCareer,
+    toggleCompareCareer,
+    clearCompareCareers,
+    selectPrimaryCareer,
+    transferSkillGaps,
+    markCareerViewed,
+    toggleRoadmapTask,
+    addKnownSkill,
+    toggleLearningActivity,
+    addProject,
+    updateProject,
+    deleteProject,
+    addApplication,
+    updateApplicationStage,
+    deleteApplication,
+    updateProfessionalProfile,
   };
 
   return (

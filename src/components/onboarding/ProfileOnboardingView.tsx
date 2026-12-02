@@ -159,26 +159,18 @@ export function ProfileOnboardingView() {
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0B132B] dark:text-slate-400 dark:hover:text-white cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Dashboard</span>
+          <span>Back to Overview</span>
         </button>
         <span className="text-xs text-slate-500 dark:text-slate-400">
-          {isEditing ? 'Editing saved student profile' : 'Phase 1 Onboarding'}
+          {isEditing ? 'Editing your profile' : 'Quick Profile Setup'}
         </span>
       </div>
 
       <Panel className="p-6 sm:p-8">
         <SectionHeader
-          meta={
-            isEditing
-              ? 'Student Profile · Shared across all 8 CareerOS modules'
-              : 'Profile Setup · Replaces illustrative baseline metrics'
-          }
-          title={
-            isEditing
-              ? 'Update your Student Career Profile'
-              : 'Configure your Student Career Profile'
-          }
-          subtitle="Provide your academic foundation, current skills, target domains, and weekly bandwidth. CareerOS immediately recalibrates your Career Readiness Index and Career Twin."
+          meta="My Profile"
+          title={isEditing ? 'Update Your Profile' : 'Tell Us About Yourself'}
+          subtitle="Share your school or college, interests, and skills so CareerOS can suggest careers and build a learning plan made for you."
         />
 
         {submitAttempted && errorCount > 0 ? (
@@ -253,7 +245,7 @@ export function ProfileOnboardingView() {
                   htmlFor="profile-college"
                   className="block text-sm font-medium text-[#0B132B] dark:text-slate-200 mb-1.5"
                 >
-                  College / University <span className="text-rose-600">*</span>
+                  School or College <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="profile-college"
@@ -261,7 +253,7 @@ export function ProfileOnboardingView() {
                   type="text"
                   value={form.college}
                   onChange={(e) => updateField('college', e.target.value)}
-                  placeholder="e.g., University of Michigan"
+                  placeholder="e.g., Oakridge High School or University of Michigan"
                   aria-invalid={Boolean(errors.college)}
                   className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
                 />
@@ -277,7 +269,7 @@ export function ProfileOnboardingView() {
                   htmlFor="profile-degree"
                   className="block text-sm font-medium text-[#0B132B] dark:text-slate-200 mb-1.5"
                 >
-                  Degree / Major <span className="text-rose-600">*</span>
+                  Class, Grade, or Degree <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="profile-degree"
@@ -285,7 +277,7 @@ export function ProfileOnboardingView() {
                   type="text"
                   value={form.degree}
                   onChange={(e) => updateField('degree', e.target.value)}
-                  placeholder="e.g., B.S. Computer Science"
+                  placeholder="e.g., Class 10 (Science) or B.S. Computer Science"
                   aria-invalid={Boolean(errors.degree)}
                   className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
                 />
@@ -301,7 +293,7 @@ export function ProfileOnboardingView() {
                   htmlFor="profile-year"
                   className="block text-sm font-medium text-[#0B132B] dark:text-slate-200 mb-1.5"
                 >
-                  Academic Year <span className="text-rose-600">*</span>
+                  Academic Level <span className="text-rose-600">*</span>
                 </label>
                 <select
                   id="profile-year"
@@ -313,7 +305,7 @@ export function ProfileOnboardingView() {
                   aria-invalid={Boolean(errors.academicYear)}
                   className="w-full h-10 px-3.5 text-sm rounded-lg bg-white border border-slate-200 text-[#0B132B] focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
                 >
-                  <option value="">Select academic year...</option>
+                  <option value="">Select your class or year...</option>
                   {ACADEMIC_YEARS.map((year) => (
                     <option key={year} value={year}>
                       {year}
@@ -641,7 +633,7 @@ export function ProfileOnboardingView() {
                 ? 'Saving Profile...'
                 : isEditing
                 ? 'Save Profile Changes'
-                : 'Complete Onboarding & Calibrate Dashboard'}
+                : 'Save My Profile'}
             </ActionButton>
           </div>
         </form>

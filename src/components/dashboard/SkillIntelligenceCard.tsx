@@ -109,6 +109,8 @@ export function SkillIntelligenceCard() {
                       {skill.category} · {skill.level}
                       {skill.source === 'illustrative'
                         ? ' · Illustrative'
+                        : skill.source === 'discover-gap'
+                        ? ` · Target gap (${skill.targetProficiency ?? 75}% goal)`
                         : ' · Profile baseline'}
                     </p>
                   </div>
@@ -118,7 +120,13 @@ export function SkillIntelligenceCard() {
                 </div>
                 <ProgressBar
                   value={skill.proficiency}
-                  tone={skill.source === 'illustrative' ? 'slate' : barTone}
+                  tone={
+                    skill.source === 'illustrative'
+                      ? 'slate'
+                      : skill.source === 'discover-gap'
+                      ? 'amber'
+                      : barTone
+                  }
                   label={`${skill.name} ${skill.proficiency} percent`}
                 />
               </div>

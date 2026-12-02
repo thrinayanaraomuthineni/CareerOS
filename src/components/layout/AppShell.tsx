@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { useCareerOS } from '../../context/CareerOSContext';
+import { AssistantDrawer } from '../assistant/AssistantDrawer';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 
@@ -18,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         <TopNav onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 pb-24">
           {errorMessage ? (
             <div
               role="alert"
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={clearStatusBanner}
-                aria-label="Dismiss notification banner"
+                aria-label="Dismiss message"
                 className="p-1 rounded-md hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -54,6 +55,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      <AssistantDrawer />
     </div>
   );
 }

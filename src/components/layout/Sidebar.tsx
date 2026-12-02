@@ -1,15 +1,12 @@
 import React from 'react';
 import {
-  Bot,
-  Briefcase,
+  BookOpen,
   Compass,
   FolderGit2,
-  GraduationCap,
-  LayoutDashboard,
+  Home,
   Map,
+  Rocket,
   Settings,
-  Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { NAVIGATION_MODULES } from '../../config/navigation';
@@ -17,16 +14,16 @@ import { useCareerOS } from '../../context/CareerOSContext';
 import type { NavigationModuleId } from '../../types/domain';
 import { CareerOSMark } from '../ui/Primitives';
 
-const MODULE_ICONS: Record<NavigationModuleId, React.ComponentType<{ className?: string }>> = {
-  overview: LayoutDashboard,
+const MODULE_ICONS: Record<
+  NavigationModuleId,
+  React.ComponentType<{ className?: string }>
+> = {
+  overview: Home,
   discover: Compass,
   roadmap: Map,
-  learn: GraduationCap,
+  learn: BookOpen,
   build: FolderGit2,
-  opportunities: Sparkles,
-  identity: UserCheck,
-  jobs: Briefcase,
-  agent: Bot,
+  launchpad: Rocket,
   settings: Settings,
 };
 
@@ -46,8 +43,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   const { studentProfile } = workspace;
 
+  const homeItems = NAVIGATION_MODULES.filter((m) => m.section === 'home');
   const coreItems = NAVIGATION_MODULES.filter((m) => m.section === 'core');
-  const moduleItems = NAVIGATION_MODULES.filter((m) => m.section === 'modules');
+  const addonItems = NAVIGATION_MODULES.filter((m) => m.section === 'addon');
   const systemItems = NAVIGATION_MODULES.filter((m) => m.section === 'system');
 
   const handleNavClick = (id: NavigationModuleId) => {
@@ -65,27 +63,20 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         type="button"
         onClick={() => handleNavClick(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
           isActive
             ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
             : 'text-slate-600 hover:text-[#0B132B] hover:bg-slate-100/80 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/70'
         }`}
       >
-        <span className="flex items-center gap-3 min-w-0">
-          <Icon
-            className={`w-[18px] h-[18px] shrink-0 ${
-              isActive
-                ? 'text-blue-600 dark:text-blue-400'
-                : 'text-slate-400 dark:text-slate-500'
-            }`}
-          />
-          <span className="truncate whitespace-nowrap">{item.label}</span>
-        </span>
-        {!item.implementedInPhase1 ? (
-          <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500 shrink-0">
-            Soon
-          </span>
-        ) : null}
+        <Icon
+          className={`w-[18px] h-[18px] shrink-0 ${
+            isActive
+              ? 'text-blue-600 dark:text-blue-400'
+              : 'text-slate-400 dark:text-slate-500'
+          }`}
+        />
+        <span className="truncate whitespace-nowrap">{item.label}</span>
       </button>
     );
   };
@@ -105,7 +96,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               CareerOS
             </span>
             <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight whitespace-nowrap">
-              Your Career, Engineered.
+              Your Career Guide
             </span>
           </div>
         </button>
@@ -119,18 +110,25 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         </button>
       </div>
 
-      {/* Navigation groups */}
+      {/* Simplified Navigation Groups */}
       <nav
-        aria-label="Primary workspace navigation"
-        className="flex-1 overflow-y-auto px-3 py-4 space-y-6"
+        aria-label="Primary navigation"
+        className="flex-1 overflow-y-auto px-3 py-5 space-y-6"
       >
-        <div className="space-y-1">{coreItems.map(renderNavButton)}</div>
+        <div className="space-y-1">{homeItems.map(renderNavButton)}</div>
 
         <div className="space-y-1">
           <p className="px-3 pb-1 text-xs font-medium text-slate-400 dark:text-slate-500">
-            Career Modules
+            Your Career Journey
           </p>
-          {moduleItems.map(renderNavButton)}
+          {coreItems.map(renderNavButton)}
+        </div>
+
+        <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+          <p className="px-3 pb-1 text-xs font-medium text-slate-400 dark:text-slate-500">
+            Ready to Launch
+          </p>
+          {addonItems.map(renderNavButton)}
         </div>
 
         <div className="space-y-1 pt-2 border-t border-slate-100 dark:border-slate-800/80">
@@ -138,7 +136,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         </div>
       </nav>
 
-      {/* Profile status footer */}
+      {/* Student Profile Footer */}
       <div className="p-3.5 border-t border-slate-100 dark:border-slate-800/80 shrink-0">
         <button
           type="button"
@@ -151,12 +149,12 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
           <p className="text-xs font-semibold text-[#0B132B] dark:text-slate-100 truncate">
             {studentProfile.onboardingCompleted
               ? studentProfile.name
-              : 'Complete Student Profile'}
+              : 'Complete My Profile'}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
             {studentProfile.onboardingCompleted
               ? `${studentProfile.degree} · Edit profile`
-              : 'Unlock live readiness metrics'}
+              : 'Get personal career ideas'}
           </p>
         </button>
       </div>
@@ -165,20 +163,23 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-[256px] shrink-0 h-screen sticky top-0">
+      <aside className="hidden lg:block w-[248px] shrink-0 h-screen sticky top-0">
         {sidebarContent}
       </aside>
 
-      {/* Mobile slide-over drawer */}
       {mobileOpen ? (
-        <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Workspace navigation">
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-[276px] max-w-[85vw] h-full shadow-xl">
+          <div className="relative w-[272px] max-w-[85vw] h-full shadow-xl">
             {sidebarContent}
           </div>
         </div>
