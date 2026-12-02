@@ -616,7 +616,7 @@ export function LaunchpadView() {
               value={chatDraft}
               onChange={(e) => setChatDraft(e.target.value)}
               placeholder="Ask anything about your career path..."
-              className="flex-1 h-10 px-3.5 text-sm rounded-lg bg-slate-50 border border-slate-200 text-[#0B132B] focus:outline-none focus:bg-white focus:border-blue-600 dark:bg-slate-900 dark:border-slate-700 dark:text-white"
+              className="flex-1 h-10 px-3.5 text-sm rounded-lg bg-[#10152f] text-white placeholder:text-slate-400 border border-indigo-400/30 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 outline-none"
             />
             <ActionButton
               type="submit"
