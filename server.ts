@@ -9,7 +9,7 @@ import express, {
 } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { getCareerById } from './src/data/careerCatalog.ts';
 import {
@@ -68,7 +68,33 @@ import type {
 } from './src/types/domain.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const APP_ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Determines whether the server should serve the compiled `dist/` frontend bundle
+ * rather than Vite's dev middleware. Always true for NODE_ENV=production and for
+ * deployed Cloud Run services (outside the AI Studio preview sandbox).
+ */
+export function isProductionFrontendMode(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV === 'production') return true;
+  const kService = (env.K_SERVICE ?? '').trim();
+  const isAiStudioSandbox = Boolean(
+    env.APPLET_ID?.trim() || /^ais-(dev|pre)-/.test(kService)
+  );
+  return Boolean(kService) && !isAiStudioSandbox;
+}
+
+export function resolveDistDir(): string {
+  const serverRelativeDist = path.resolve(APP_ROOT_DIR, 'dist');
+  if (fs.existsSync(path.resolve(serverRelativeDist, 'index.html'))) {
+    return serverRelativeDist;
+  }
+  const cwdDist = path.resolve(process.cwd(), 'dist');
+  if (fs.existsSync(path.resolve(cwdDist, 'index.html'))) {
+    return cwdDist;
+  }
+  return serverRelativeDist;
+}
 
 // Optional legacy single-file import path (local development only)
 const DATA_DIR = path.resolve(process.cwd(), '.careeros-data');
@@ -2028,8 +2054,8 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
     })
   );
 
-  // Reserved server-side Gemini AI namespace
-  app.all('/api/ai/*path', (_req: Request, res: Response) => {
+  // Reserved server-side Gemini AI namespace (Express 4 wildcard syntax)
+  app.all('/api/ai/*', (_req: Request, res: Response) => {
     res.status(501).json({
       error: 'This AI workflow is scheduled for upcoming CareerOS modules.',
       code: 'NOT_IMPLEMENTED',
@@ -2083,16 +2109,85 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
   return app;
 }
 
+/**
+ * Mounts compiled Vite production assets (`dist/`), enforces real 404 responses
+ * for missing `/assets/*`, `/src/assets/*`, and unknown `/api/*` paths (never
+ * returning HTML for missing JS/CSS), and serves `dist/index.html` with
+ * `no-cache` headers for SPA navigation routes.
+ */
+export function mountProductionStaticAssets(app: Express, distDir: string): void {
+  const indexHtmlPath = path.resolve(distDir, 'index.html');
+  const assetsDirPath = path.resolve(distDir, 'assets');
+
+  if (!fs.existsSync(indexHtmlPath)) {
+    console.error(
+      `[CareerOS Static] Production build missing at ${indexHtmlPath}. Run "npm run build" before starting in production.`
+    );
+  } else {
+    const assetCount = fs.existsSync(assetsDirPath)
+      ? fs.readdirSync(assetsDirPath).length
+      : 0;
+    console.info(
+      `[CareerOS Static] Serving production build from ${distDir} (${assetCount} entries in dist/assets).`
+    );
+  }
+
+  app.use(
+    express.static(distDir, {
+      index: false,
+      fallthrough: true,
+      setHeaders: (res, filePath) => {
+        const normalized = filePath.split(path.sep).join('/');
+        if (normalized.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (path.basename(filePath) === 'index.html') {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+        }
+      },
+    })
+  );
+
+  // Never serve SPA index.html for missing static assets or unknown API endpoints
+  app.use('/assets', (_req: Request, res: Response) => {
+    res.status(404).type('text/plain; charset=utf-8').send('Asset not found.');
+  });
+
+  app.use('/src/assets', (_req: Request, res: Response) => {
+    res.status(404).type('text/plain; charset=utf-8').send('Asset not found.');
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
+
+  // Express 4 SPA fallback for client-side navigation routes only
+  app.get('*', (req: Request, res: Response) => {
+    // Reject obvious missing static file requests (e.g. .js, .css, .map, .png) with 404
+    if (path.extname(req.path) && !req.path.endsWith('.html')) {
+      res.status(404).type('text/plain; charset=utf-8').send('File not found.');
+      return;
+    }
+    if (!fs.existsSync(indexHtmlPath)) {
+      res
+        .status(503)
+        .type('text/plain; charset=utf-8')
+        .send('Frontend production build is not available.');
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.sendFile(indexHtmlPath);
+  });
+}
+
 async function startServer() {
   const storage = await initializeStorage(process.env);
   const app = createCareerOSApp(storage);
 
-  if (IS_PRODUCTION) {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*path', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
+  if (isProductionFrontendMode(process.env)) {
+    const distDir = resolveDistDir();
+    mountProductionStaticAssets(app, distDir);
   } else {
     const vite = await createViteServer({
       server: { middlewareMode: true },
