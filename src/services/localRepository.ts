@@ -1,18 +1,11 @@
 import { syncProfileIntoWorkspace } from '../domain/careerEngine';
 import type {
-  StudentProfile,
   StudentProfileInput,
   SystemReadinessStatus,
   WorkspaceState,
 } from '../types/domain';
 import { inspectFirebaseReadiness } from './firebaseConfig';
-import type {
-  AIServiceUnavailableResult,
-  AuthService,
-  AuthUserSummary,
-  DataRepository,
-  GeminiCareerService,
-} from './interfaces';
+import type { DataRepository } from './interfaces';
 import { createInitialWorkspace } from './seedData';
 import { buildAuthHeaders } from './sessionToken';
 
@@ -215,65 +208,4 @@ export class LocalDataRepository implements DataRepository {
   }
 }
 
-export class LocalAuthService implements AuthService {
-  public readonly isFirebaseConfigured: boolean;
-
-  constructor() {
-    this.isFirebaseConfigured = inspectFirebaseReadiness().isConfigured;
-  }
-
-  getCurrentUser(): AuthUserSummary {
-    return {
-      uid: activeCacheUserId || 'anonymous',
-      email: null,
-      displayName: 'Student Account',
-      provider: this.isFirebaseConfigured ? 'firebase' : 'local-dev',
-    };
-  }
-
-  async signOut(): Promise<void> {
-    activeCacheUserId = null;
-  }
-}
-
-export class Phase1GeminiCareerService implements GeminiCareerService {
-  async isReady(): Promise<boolean> {
-    try {
-      const response = await fetch('/api/health');
-      if (!response.ok) return false;
-      const payload = (await response.json()) as { geminiConfigured?: boolean };
-      return Boolean(payload.geminiConfigured);
-    } catch {
-      return false;
-    }
-  }
-
-  private unavailable(workflow: string): AIServiceUnavailableResult {
-    return {
-      available: false,
-      reason: 'PHASE_1_INTERFACE_ONLY',
-      message: `${workflow} is powered by server-side Gemini API endpoints.`,
-    };
-  }
-
-  async discoverCareerPaths(_profile: StudentProfile): Promise<AIServiceUnavailableResult> {
-    return this.unavailable('Career Path Discovery');
-  }
-
-  async generatePersonalizedRoadmap(_profile: StudentProfile): Promise<AIServiceUnavailableResult> {
-    return this.unavailable('Personalized Roadmap Generation');
-  }
-
-  async analyzeCareerTwin(_profile: StudentProfile): Promise<AIServiceUnavailableResult> {
-    return this.unavailable('AI Career Twin Deep Analysis');
-  }
-
-  async suggestProjectIdeas(_profile: StudentProfile): Promise<AIServiceUnavailableResult> {
-    return this.unavailable('Project Idea Generation');
-  }
-}
-
 export const careerRepository: DataRepository = new LocalDataRepository();
-export const careerAuthService: AuthService = new LocalAuthService();
-export const geminiCareerService: GeminiCareerService =
-  new Phase1GeminiCareerService();

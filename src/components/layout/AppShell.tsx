@@ -42,6 +42,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative min-h-screen flex bg-gradient-to-br from-[#DFECFF] via-[#EDE9FF] to-[#E1EAFF] text-[#0B132B] dark:bg-none dark:bg-[#050816] dark:text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-indigo-600 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white dark:focus:bg-cyan-400 dark:focus:text-[#050816]"
+      >
+        Skip to main content
+      </a>
       <AmbientCanvas />
       <div className="relative z-10 flex w-full min-h-screen">
         <Sidebar
@@ -52,7 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex-1 min-w-0 flex flex-col">
           <TopNav onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-          <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
+          >
             {errorMessage ? (
               <div
                 role="alert"

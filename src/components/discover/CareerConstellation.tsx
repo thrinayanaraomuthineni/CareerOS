@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -81,9 +81,16 @@ export function CareerConstellation({
 }: CareerConstellationProps) {
   const [zoom, setZoom] = useState(1);
   const [hoveredHubId, setHoveredHubId] = useState<BroadCareerCategoryId | null>(null);
+  const [focusedHubId, setFocusedHubId] = useState<BroadCareerCategoryId | null>(null);
   const [hoveredPlanetId, setHoveredPlanetId] = useState<string | null>(null);
+  const [focusedPlanetId, setFocusedPlanetId] = useState<string | null>(null);
   const [activeSpecialisation, setActiveSpecialisation] =
     useState<CareerSpecialisationNode | null>(null);
+
+  useEffect(() => {
+    setFocusedHubId(null);
+    setFocusedPlanetId(null);
+  }, [selectedCategory]);
 
   const hubs = useMemo(() => buildConstellationHubs(), []);
   const hubById = useMemo(() => {
@@ -131,6 +138,8 @@ export function CareerConstellation({
 
   const handleEnterHub = (categoryId: BroadCareerCategoryId) => {
     setZoom(1);
+    setFocusedHubId(null);
+    setFocusedPlanetId(null);
     setActiveSpecialisation(null);
     onSelectCategory(categoryId);
     const planets = buildCategoryOrbitPlanets(categoryId, 500, 320);
@@ -145,6 +154,8 @@ export function CareerConstellation({
 
   const handleBackToGalaxy = () => {
     setZoom(1);
+    setFocusedHubId(null);
+    setFocusedPlanetId(null);
     setActiveSpecialisation(null);
     onSelectCategory(null);
     onSelectPlanet(null);
@@ -410,6 +421,8 @@ export function CareerConstellation({
                   {/* 8 Celestial Category Hubs */}
                   {hubs.map((hub) => {
                     const isHovered = hoveredHubId === hub.id;
+                    const isFocused = focusedHubId === hub.id;
+                    const isHighlighted = isHovered || isFocused;
                     return (
                       <g
                         key={hub.id}
@@ -426,15 +439,30 @@ export function CareerConstellation({
                         }}
                         onMouseEnter={() => setHoveredHubId(hub.id)}
                         onMouseLeave={() => setHoveredHubId(null)}
+                        onFocus={() => setFocusedHubId(hub.id)}
+                        onBlur={() =>
+                          setFocusedHubId((prev) => (prev === hub.id ? null : prev))
+                        }
                         className="cursor-pointer focus:outline-none"
                       >
+                        {/* High-contrast keyboard focus ring */}
+                        {isFocused ? (
+                          <circle
+                            r={hub.radius + 21}
+                            fill="none"
+                            stroke="#38BDF8"
+                            strokeWidth="2.5"
+                            strokeDasharray="5 4"
+                            data-focus-ring="hub"
+                          />
+                        ) : null}
                         {/* Outer aura ring */}
                         <circle
-                          r={isHovered ? hub.radius + 16 : hub.radius + 9}
+                          r={isHighlighted ? hub.radius + 16 : hub.radius + 9}
                           fill={hub.colorHex}
-                          fillOpacity={isHovered ? 0.22 : 0.1}
+                          fillOpacity={isHighlighted ? 0.22 : 0.1}
                           stroke={hub.colorHex}
-                          strokeOpacity={isHovered ? 0.7 : 0.35}
+                          strokeOpacity={isHighlighted ? 0.7 : 0.35}
                           strokeWidth="1.2"
                         />
                         {/* Orbital ring */}
@@ -443,7 +471,7 @@ export function CareerConstellation({
                           ry={Math.round((hub.radius + 18) * 0.42)}
                           fill="none"
                           stroke="#C7D2FE"
-                          strokeOpacity={isHovered ? 0.45 : 0.18}
+                          strokeOpacity={isHighlighted ? 0.45 : 0.18}
                           strokeWidth="1"
                           transform="rotate(-14)"
                         />
@@ -451,14 +479,14 @@ export function CareerConstellation({
                         <circle
                           r={hub.radius}
                           fill="#0D1430"
-                          stroke={hub.colorHex}
-                          strokeWidth={isHovered ? 3 : 2.2}
+                          stroke={isFocused ? '#FFFFFF' : hub.colorHex}
+                          strokeWidth={isHighlighted ? 3 : 2.2}
                           filter="url(#starGlow)"
                         />
                         <circle
                           r={hub.radius - 4}
                           fill={hub.colorHex}
-                          fillOpacity={isHovered ? 0.32 : 0.2}
+                          fillOpacity={isHighlighted ? 0.32 : 0.2}
                         />
                         {/* Hub label */}
                         <text
@@ -517,6 +545,7 @@ export function CareerConstellation({
                   {orbitPlanets.map((planet) => {
                     const selected = activePlanet?.career.id === planet.career.id;
                     const hovered = hoveredPlanetId === planet.career.id;
+                    const focused = focusedPlanetId === planet.career.id;
                     return (
                       <line
                         key={`edge-${planet.career.id}`}
@@ -524,8 +553,8 @@ export function CareerConstellation({
                         y1="320"
                         x2={planet.x}
                         y2={planet.y}
-                        stroke={selected || hovered ? activeHub.colorHex : '#818CF8'}
-                        strokeOpacity={selected ? 0.85 : hovered ? 0.6 : 0.22}
+                        stroke={selected || hovered || focused ? activeHub.colorHex : '#818CF8'}
+                        strokeOpacity={selected ? 0.85 : hovered || focused ? 0.6 : 0.22}
                         strokeWidth={selected ? 2.2 : 1.1}
                       />
                     );
@@ -574,9 +603,10 @@ export function CareerConstellation({
                   {orbitPlanets.map((planet) => {
                     const selected = activePlanet?.career.id === planet.career.id;
                     const hovered = hoveredPlanetId === planet.career.id;
+                    const focused = focusedPlanetId === planet.career.id;
                     const planetPrimary = primaryCareerId === planet.career.id;
                     const planetSaved = savedCareerIds.includes(planet.career.id);
-                    const r = selected ? 21 : hovered ? 18 : 15;
+                    const r = selected ? 21 : hovered || focused ? 18 : 15;
                     const labelAbove = planet.y < 145;
                     const labelY = labelAbove ? -r - 10 : r + 18;
 
@@ -597,8 +627,25 @@ export function CareerConstellation({
                         }}
                         onMouseEnter={() => setHoveredPlanetId(planet.career.id)}
                         onMouseLeave={() => setHoveredPlanetId(null)}
+                        onFocus={() => setFocusedPlanetId(planet.career.id)}
+                        onBlur={() =>
+                          setFocusedPlanetId((prev) =>
+                            prev === planet.career.id ? null : prev
+                          )
+                        }
                         className="cursor-pointer focus:outline-none"
                       >
+                        {focused ? (
+                          <circle
+                            r={r + 12}
+                            fill="none"
+                            stroke="#38BDF8"
+                            strokeWidth="2.5"
+                            strokeDasharray="4 3"
+                            data-focus-ring="planet"
+                          />
+                        ) : null}
+
                         {selected || planetPrimary ? (
                           <circle
                             r={r + 8}
@@ -616,11 +663,11 @@ export function CareerConstellation({
                           stroke={
                             planetPrimary
                               ? '#34D399'
-                              : selected || hovered
+                              : selected || hovered || focused
                               ? '#FFFFFF'
                               : activeHub.colorHex
                           }
-                          strokeWidth={selected ? 2.5 : 1.8}
+                          strokeWidth={selected || focused ? 2.5 : 1.8}
                           filter={selected ? 'url(#starGlow)' : undefined}
                         />
 

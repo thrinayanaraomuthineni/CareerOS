@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { getCareerById } from '../../data/careerCatalog';
+import { sanitizeSafeHttpUrl } from '../../domain/urlSafety';
 import { useCareerOS } from '../../context/CareerOSContext';
 import { ActionButton, EmptyState, Panel, SectionHeader } from '../ui/Primitives';
 
@@ -167,43 +168,45 @@ export function SavedItemsView() {
 
         {savedOpportunities.length > 0 ? (
           <div className="mt-5 divide-y divide-indigo-100/80 dark:divide-indigo-400/15">
-            {savedOpportunities.map((item) => (
-              <div
-                key={item.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Briefcase className="w-4 h-4 text-indigo-500 dark:text-cyan-300 shrink-0" />
-                    <span className="text-sm font-semibold text-[#0B132B] dark:text-white">
-                      {item.roleTitle}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      at {item.company}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-100/80 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200">
-                      {item.type} · {item.stage}
-                    </span>
+            {savedOpportunities.map((item) => {
+              const safeItemUrl = sanitizeSafeHttpUrl(item.url);
+              return (
+                <div
+                  key={item.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Briefcase className="w-4 h-4 text-indigo-500 dark:text-cyan-300 shrink-0" />
+                      <span className="text-sm font-semibold text-[#0B132B] dark:text-white">
+                        {item.roleTitle}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        at {item.company}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-100/80 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200">
+                        {item.type} · {item.stage}
+                      </span>
+                    </div>
+                    {item.notes ? (
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        {item.notes}
+                      </p>
+                    ) : null}
                   </div>
-                  {item.notes ? (
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                      {item.notes}
-                    </p>
-                  ) : null}
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {item.url ? (
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
-                    >
-                      <span>Open Link</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  ) : null}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {safeItemUrl ? (
+                      <a
+                        href={safeItemUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-700 dark:text-cyan-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+                      >
+                        <span>Open Link</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    ) : null}
                   <ActionButton
                     size="sm"
                     variant="secondary"
@@ -219,9 +222,10 @@ export function SavedItemsView() {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <EmptyState

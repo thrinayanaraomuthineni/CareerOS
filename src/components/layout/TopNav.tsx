@@ -174,7 +174,7 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
 
         {searchFocused && searchQuery.trim().length > 0 ? (
           <div
-            role="listbox"
+            role="region"
             aria-label="Search results"
             className="absolute left-0 right-0 mt-2 bg-[#F9FAFF]/98 dark:bg-[#0C1329] border border-indigo-200/90 dark:border-indigo-400/25 rounded-xl shadow-[0_16px_40px_-16px_rgba(79,70,229,0.28)] overflow-hidden z-40"
           >
@@ -198,7 +198,11 @@ export function TopNav({ onOpenMobileMenu }: TopNavProps) {
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+              <div
+                role="status"
+                aria-live="polite"
+                className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400"
+              >
                 No matches for “{searchQuery.trim()}”.
               </div>
             )}

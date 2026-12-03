@@ -53,6 +53,7 @@ import {
   parseGeneratedInterviewQuestion,
   parseInterviewFeedback,
 } from './src/domain/interviewEngine.ts';
+import { sanitizeSafeHttpUrl } from './src/domain/urlSafety.ts';
 import { createInitialWorkspace } from './src/services/seedData.ts';
 import type {
   AuthUserAccount,
@@ -466,15 +467,18 @@ function sanitizeRoadmapObject(
           }))
         : undefined,
       resources: Array.isArray(m.resources)
-        ? m.resources.slice(0, 6).map((resItem) => ({
-            id: sanitizeString(resItem.id, 80),
-            title: sanitizeString(resItem.title, 140),
-            platform: sanitizeString(resItem.platform, 80),
-            url: sanitizeString(resItem.url, 300),
-            summary: sanitizeString(resItem.summary, 260),
-            skillTags: sanitizeStringArray(resItem.skillTags, 8, 40),
-            free: Boolean(resItem.free),
-          }))
+        ? m.resources
+            .slice(0, 6)
+            .map((resItem) => ({
+              id: sanitizeString(resItem.id, 80),
+              title: sanitizeString(resItem.title, 140),
+              platform: sanitizeString(resItem.platform, 80),
+              url: sanitizeSafeHttpUrl(resItem.url, 300) ?? '',
+              summary: sanitizeString(resItem.summary, 260),
+              skillTags: sanitizeStringArray(resItem.skillTags, 8, 40),
+              free: Boolean(resItem.free),
+            }))
+            .filter((resItem) => Boolean(resItem.url))
         : undefined,
     })),
     updatedAt: nowIso,
@@ -502,7 +506,7 @@ function sanitizeResumeData(raw: unknown, nowIso: string): ResumeData | undefine
     email: sanitizeString(r.email, 120),
     phone: sanitizeString(r.phone, 40),
     location: sanitizeString(r.location, 120),
-    website: sanitizeString(r.website, 260),
+    website: sanitizeSafeHttpUrl(r.website, 260) ?? '',
     summary: sanitizeString(r.summary, 600),
     education: Array.isArray(r.education)
       ? r.education
@@ -527,7 +531,7 @@ function sanitizeResumeData(raw: unknown, nowIso: string): ResumeData | undefine
             category: p.category === 'Academic' ? 'Academic' : 'Personal',
             description: sanitizeString(p.description, 400),
             skills: p.skills ? sanitizeString(p.skills, 140) : undefined,
-            link: p.link ? sanitizeString(p.link, 260) : undefined,
+            link: sanitizeSafeHttpUrl(p.link, 260),
           }))
       : [],
     achievements: sanitizeStringArray(r.achievements, 15, 180),
@@ -1342,7 +1346,7 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
               skillName: l.skillName ? sanitizeString(l.skillName, 80) : undefined,
               moduleTitle: sanitizeString(l.moduleTitle, 160),
               platform: l.platform ? sanitizeString(l.platform, 80) : undefined,
-              resourceUrl: l.resourceUrl ? sanitizeString(l.resourceUrl, 300) : undefined,
+              resourceUrl: sanitizeSafeHttpUrl(l.resourceUrl, 300),
               hoursLogged: Math.max(0, Math.min(500, Number(l.hoursLogged) || 0)),
               targetHours: Math.max(1, Math.min(500, Number(l.targetHours) || 2)),
               completionPercent: Math.max(0, Math.min(100, Number(l.completionPercent) || 0)),
@@ -1373,8 +1377,8 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
               careerId: p.careerId ? sanitizeString(p.careerId, 64) : undefined,
               linkedSkillIds: sanitizeStringArray(p.linkedSkillIds, 12, 60),
               skillsUsed: sanitizeStringArray(p.skillsUsed, 12, 60),
-              repositoryUrl: p.repositoryUrl ? sanitizeString(p.repositoryUrl, 300) : undefined,
-              liveUrl: p.liveUrl ? sanitizeString(p.liveUrl, 300) : undefined,
+              repositoryUrl: sanitizeSafeHttpUrl(p.repositoryUrl, 300),
+              liveUrl: sanitizeSafeHttpUrl(p.liveUrl, 300),
               updatedAt: sanitizeString(p.updatedAt, 40) || nowIso,
             }))
         : current.projects;
@@ -1431,7 +1435,7 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
               a.stage === 'archived'
                 ? a.stage
                 : 'saved') as 'saved' | 'applied' | 'interview' | 'offer' | 'archived',
-              url: a.url ? sanitizeString(a.url, 300) : undefined,
+              url: sanitizeSafeHttpUrl(a.url, 300),
               notes: a.notes ? sanitizeString(a.notes, 300) : undefined,
               appliedAt: a.appliedAt ? sanitizeString(a.appliedAt, 40) : undefined,
               updatedAt: sanitizeString(a.updatedAt, 40) || nowIso,
@@ -1447,15 +1451,9 @@ export function createCareerOSApp(storage: CareerOSStorage): Express {
               summary: body.professionalProfile.summary
                 ? sanitizeString(body.professionalProfile.summary, 500)
                 : undefined,
-              githubUrl: body.professionalProfile.githubUrl
-                ? sanitizeString(body.professionalProfile.githubUrl, 260)
-                : undefined,
-              linkedinUrl: body.professionalProfile.linkedinUrl
-                ? sanitizeString(body.professionalProfile.linkedinUrl, 260)
-                : undefined,
-              portfolioUrl: body.professionalProfile.portfolioUrl
-                ? sanitizeString(body.professionalProfile.portfolioUrl, 260)
-                : undefined,
+              githubUrl: sanitizeSafeHttpUrl(body.professionalProfile.githubUrl, 260),
+              linkedinUrl: sanitizeSafeHttpUrl(body.professionalProfile.linkedinUrl, 260),
+              portfolioUrl: sanitizeSafeHttpUrl(body.professionalProfile.portfolioUrl, 260),
               githubConnected: Boolean(body.professionalProfile.githubConnected),
               linkedinConnected: Boolean(body.professionalProfile.linkedinConnected),
               portfolioPublished: Boolean(body.professionalProfile.portfolioPublished),
