@@ -124,18 +124,25 @@ export class LocalDataRepository implements DataRepository {
         writeBrowserStorage(updated);
         return updated;
       }
-      if (response.status === 400 || response.status === 401) {
+      if (!response.ok) {
         const errPayload = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
         throw new Error(
-          errPayload?.error || 'Profile validation failed on the server.'
+          errPayload?.error ||
+            (response.status >= 500
+              ? 'Unable to save your profile to the server right now. Please try again.'
+              : 'Profile validation failed on the server.')
         );
       }
     } catch (err) {
       if (
         err instanceof Error &&
-        (err.message.includes('validation') || err.message.includes('sign in'))
+        (err.message.includes('validation') ||
+          err.message.includes('sign in') ||
+          err.message.includes('server') ||
+          err.message.includes('Database') ||
+          err.message.includes('Unable to save'))
       ) {
         throw err;
       }
@@ -183,11 +190,13 @@ export class LocalDataRepository implements DataRepository {
       if (response.ok) {
         const payload = (await response.json()) as {
           geminiConfigured?: boolean;
+          storageMode?: 'local-development' | 'firestore';
         };
+        const isFirestore = payload.storageMode === 'firestore' || firebase.isConfigured;
         return {
           backendConnected: true,
-          storageMode: firebase.isConfigured ? 'firestore' : 'local-development',
-          firebaseConfigured: firebase.isConfigured,
+          storageMode: isFirestore ? 'firestore' : 'local-development',
+          firebaseConfigured: isFirestore,
           geminiConfigured: Boolean(payload.geminiConfigured),
           phase: 'CareerOS Galaxy',
         };

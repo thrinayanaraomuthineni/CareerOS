@@ -1,11 +1,27 @@
 import 'dotenv/config';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import crypto from 'crypto';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { getCareerById } from './src/data/careerCatalog.ts';
+import {
+  type CareerOSStorage,
+  DuplicateEmailError,
+  InvalidStorageIdError,
+  StorageOperationError,
+  type StoredAccount,
+  initializeStorage,
+  isSafeAvatarFilename,
+  sanitizeDiagnosticMessage,
+} from './src/server/storage.ts';
 import {
   buildCareerAssistantSystemInstruction,
   buildGeminiConversationContents,
@@ -54,99 +70,29 @@ import type {
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-// Fixed, server-confined storage paths (never accepts arbitrary user-supplied paths)
+// Optional legacy single-file import path (local development only)
 const DATA_DIR = path.resolve(process.cwd(), '.careeros-data');
 const LEGACY_WORKSPACE_FILE = path.resolve(DATA_DIR, 'workspace.json');
-const ACCOUNTS_FILE = path.resolve(DATA_DIR, 'accounts.json');
-const SESSIONS_FILE = path.resolve(DATA_DIR, 'sessions.json');
-const USERS_DIR = path.resolve(DATA_DIR, 'users');
-const AVATARS_DIR = path.resolve(DATA_DIR, 'avatars');
 
 const SESSION_COOKIE_NAME = 'careeros_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
-const SAFE_USER_ID_RE = /^usr_[a-zA-Z0-9_-]{8,40}$/;
-const SAFE_AVATAR_FILE_RE = /^avatar_[a-zA-Z0-9_-]{8,80}\.(png|jpg|webp)$/;
-
-interface StoredAccount {
-  id: string;
-  email: string;
-  name: string;
-  passwordSalt: string;
-  passwordHash: string;
-  createdAt: string;
-}
-
-interface StoredSession {
-  tokenHash: string;
-  userId: string;
-  createdAt: string;
-  expiresAt: string;
-}
 
 interface AuthenticatedRequest extends Request {
   authUser?: AuthUserAccount;
   sessionTokenHash?: string;
 }
 
-function ensureStorageDirs(): void {
-  for (const dir of [DATA_DIR, USERS_DIR, AVATARS_DIR]) {
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-  }
-}
+type AsyncExpressHandler = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) => Promise<void> | void;
 
-function ensureSafePath(baseDir: string, filePath: string): void {
-  const normalizedBase = baseDir + path.sep;
-  if (!filePath.startsWith(normalizedBase)) {
-    throw new Error('Invalid storage path boundary');
-  }
-}
-
-function readJsonFile<T>(filePath: string, fallback: T): T {
-  ensureSafePath(DATA_DIR, filePath);
-  try {
-    if (fs.existsSync(filePath)) {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(raw) as T;
-    }
-  } catch {
-    // Fall back safely if file is malformed
-  }
-  return fallback;
-}
-
-function writeJsonFile(filePath: string, value: unknown): void {
-  ensureSafePath(DATA_DIR, filePath);
-  ensureStorageDirs();
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(value, null, 2), 'utf-8');
-  } catch {
-    // Non-fatal in read-only filesystems
-  }
-}
-
-function loadAccounts(): StoredAccount[] {
-  const raw = readJsonFile<unknown>(ACCOUNTS_FILE, []);
-  return Array.isArray(raw) ? (raw as StoredAccount[]) : [];
-}
-
-function saveAccounts(accounts: StoredAccount[]): void {
-  writeJsonFile(ACCOUNTS_FILE, accounts);
-}
-
-function loadSessions(): StoredSession[] {
-  const raw = readJsonFile<unknown>(SESSIONS_FILE, []);
-  if (!Array.isArray(raw)) return [];
-  const now = Date.now();
-  return (raw as StoredSession[]).filter(
-    (s) => s && typeof s.tokenHash === 'string' && Date.parse(s.expiresAt) > now
-  );
-}
-
-function saveSessions(sessions: StoredSession[]): void {
-  writeJsonFile(SESSIONS_FILE, sessions);
+function asyncRoute(handler: AsyncExpressHandler) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    Promise.resolve(handler(req as AuthenticatedRequest, res, next)).catch(next);
+  };
 }
 
 function hashPassword(password: string, salt: string): string {
@@ -240,18 +186,19 @@ function clearSessionCookie(req: Request, res: Response): void {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function createSessionForUser(userId: string): { rawToken: string; tokenHash: string } {
+async function createSessionForUser(
+  storage: CareerOSStorage,
+  userId: string
+): Promise<{ rawToken: string; tokenHash: string }> {
   const rawToken = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashSessionToken(rawToken);
   const now = Date.now();
-  const sessions = loadSessions().filter((s) => s.tokenHash !== tokenHash);
-  sessions.push({
+  await storage.createSession({
     tokenHash,
     userId,
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
   });
-  saveSessions(sessions);
   return { rawToken, tokenHash };
 }
 
@@ -271,19 +218,20 @@ function extractRawSessionToken(req: Request): string | null {
   return null;
 }
 
-function resolveSessionUser(req: Request): {
+async function resolveSessionUser(
+  storage: CareerOSStorage,
+  req: Request
+): Promise<{
   user: AuthUserAccount;
   tokenHash: string;
   rawToken: string;
-} | null {
+} | null> {
   const rawToken = extractRawSessionToken(req);
   if (!rawToken) return null;
   const tokenHash = hashSessionToken(rawToken);
-  const sessions = loadSessions();
-  const session = sessions.find((s) => s.tokenHash === tokenHash);
+  const session = await storage.getActiveSession(tokenHash);
   if (!session) return null;
-  const accounts = loadAccounts();
-  const account = accounts.find((a) => a.id === session.userId);
+  const account = await storage.findAccountById(session.userId);
   if (!account) return null;
   return { user: toPublicAccount(account), tokenHash, rawToken };
 }
@@ -291,7 +239,9 @@ function resolveSessionUser(req: Request): {
 function hasMeaningfulLegacyWorkspace(): boolean {
   try {
     if (!fs.existsSync(LEGACY_WORKSPACE_FILE)) return false;
-    const raw = JSON.parse(fs.readFileSync(LEGACY_WORKSPACE_FILE, 'utf-8')) as Partial<WorkspaceState>;
+    const raw = JSON.parse(
+      fs.readFileSync(LEGACY_WORKSPACE_FILE, 'utf-8')
+    ) as Partial<WorkspaceState>;
     if (!raw || typeof raw !== 'object') return false;
     return Boolean(
       raw.studentProfile?.onboardingCompleted ||
@@ -304,20 +254,10 @@ function hasMeaningfulLegacyWorkspace(): boolean {
   }
 }
 
-function getUserWorkspaceFile(userId: string): string {
-  if (!SAFE_USER_ID_RE.test(userId)) {
-    throw new Error('Invalid user identifier');
-  }
-  const filePath = path.resolve(USERS_DIR, `${userId}.json`);
-  ensureSafePath(USERS_DIR, filePath);
-  return filePath;
-}
-
-const workspaceCache = new Map<string, WorkspaceState>();
-
 function hydrateStoredWorkspace(
   parsed: WorkspaceState,
-  account: AuthUserAccount
+  account: AuthUserAccount,
+  storageProvider: 'firestore' | 'local-api'
 ): WorkspaceState {
   const nowIso = parsed.lastSyncedAt || new Date().toISOString();
   return {
@@ -328,16 +268,28 @@ function hydrateStoredWorkspace(
       email: account.email,
       name: parsed.studentProfile.name?.trim() || account.name,
     },
+    careerGoals: Array.isArray(parsed.careerGoals) ? parsed.careerGoals : [],
+    skills: Array.isArray(parsed.skills) ? parsed.skills : [],
+    learningProgress: Array.isArray(parsed.learningProgress) ? parsed.learningProgress : [],
+    projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+    opportunities: Array.isArray(parsed.opportunities) ? parsed.opportunities : [],
+    jobApplications: Array.isArray(parsed.jobApplications) ? parsed.jobApplications : [],
+    recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
+    activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
     archivedRoadmaps:
       parsed.archivedRoadmaps && typeof parsed.archivedRoadmaps === 'object'
         ? parsed.archivedRoadmaps
         : {},
     discoveryState: normalizeDiscoverState(parsed.discoveryState, nowIso),
-    storageProvider: 'local-api',
+    storageProvider,
   };
 }
 
-function createFreshUserWorkspace(account: AuthUserAccount): WorkspaceState {
+function createFreshUserWorkspace(
+  account: AuthUserAccount,
+  storageProvider: 'firestore' | 'local-api'
+): WorkspaceState {
   const initial = createInitialWorkspace();
   return {
     ...initial,
@@ -348,58 +300,55 @@ function createFreshUserWorkspace(account: AuthUserAccount): WorkspaceState {
       email: account.email,
     },
     archivedRoadmaps: {},
-    storageProvider: 'local-api',
+    storageProvider,
   };
 }
 
-function readUserWorkspace(account: AuthUserAccount): WorkspaceState {
-  const cached = workspaceCache.get(account.id);
-  if (cached) return cached;
-
-  const filePath = getUserWorkspaceFile(account.id);
-  try {
-    if (fs.existsSync(filePath)) {
-      const raw = fs.readFileSync(filePath, 'utf-8');
-      const parsed = JSON.parse(raw) as WorkspaceState;
-      if (parsed && typeof parsed === 'object' && parsed.studentProfile) {
-        const hydrated = hydrateStoredWorkspace(parsed, account);
-        workspaceCache.set(account.id, hydrated);
-        return hydrated;
-      }
-    }
-  } catch {
-    // Fall back to clean workspace if file was damaged
+/**
+ * Pure read from persistent storage (no per-instance cache, never overwrites or
+ * creates a new workspace document during read/login).
+ */
+async function loadWorkspaceForUser(
+  storage: CareerOSStorage,
+  account: AuthUserAccount
+): Promise<WorkspaceState> {
+  const stored = await storage.getWorkspace(account.id);
+  if (stored && stored.studentProfile) {
+    return hydrateStoredWorkspace(stored, account, storage.workspaceProvider);
   }
-
-  const fresh = createFreshUserWorkspace(account);
-  writeUserWorkspace(account.id, fresh);
-  return fresh;
+  return createFreshUserWorkspace(account, storage.workspaceProvider);
 }
 
-function writeUserWorkspace(userId: string, state: WorkspaceState): void {
-  const filePath = getUserWorkspaceFile(userId);
-  const payload: WorkspaceState = { ...state, storageProvider: 'local-api' };
-  workspaceCache.set(userId, payload);
-  ensureStorageDirs();
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
-  } catch {
-    // Non-fatal in read-only filesystems
-  }
+async function saveWorkspaceForUser(
+  storage: CareerOSStorage,
+  userId: string,
+  state: WorkspaceState
+): Promise<WorkspaceState> {
+  const payload: WorkspaceState = {
+    ...state,
+    studentProfile: {
+      ...state.studentProfile,
+      id: userId,
+    },
+    storageProvider: storage.workspaceProvider,
+  };
+  await storage.saveWorkspace(userId, payload);
+  return payload;
 }
 
-function deleteAvatarFileByUrl(avatarUrl: string | undefined): void {
+async function deleteAvatarByUrl(
+  storage: CareerOSStorage,
+  avatarUrl: string | undefined
+): Promise<void> {
   if (!avatarUrl || !avatarUrl.startsWith('/api/avatars/')) return;
   const filename = avatarUrl.slice('/api/avatars/'.length);
-  if (!SAFE_AVATAR_FILE_RE.test(filename)) return;
-  const fullPath = path.resolve(AVATARS_DIR, filename);
+  if (!isSafeAvatarFilename(filename)) return;
   try {
-    ensureSafePath(AVATARS_DIR, fullPath);
-    if (fs.existsSync(fullPath)) {
-      fs.unlinkSync(fullPath);
-    }
-  } catch {
-    // Ignore cleanup failure
+    await storage.deleteAvatar(filename);
+  } catch (err) {
+    console.warn(
+      `[CareerOS Storage] Avatar cleanup skipped for ${filename}: ${sanitizeDiagnosticMessage(err)}`
+    );
   }
 }
 
@@ -837,24 +786,26 @@ function requireCsrfGuard(req: Request, res: Response, next: NextFunction): void
   res.status(403).json({ error: 'Cross-site request rejected.' });
 }
 
-function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  const resolved = resolveSessionUser(req);
-  if (!resolved) {
-    res.status(401).json({
-      available: false,
-      reason: 'SESSION_REQUIRED',
-      error: 'Please sign in to access your CareerOS workspace.',
-    });
-    return;
-  }
-  req.authUser = resolved.user;
-  req.sessionTokenHash = resolved.tokenHash;
-  next();
+function createRequireAuth(storage: CareerOSStorage) {
+  return asyncRoute(async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    const resolved = await resolveSessionUser(storage, req);
+    if (!resolved) {
+      res.status(401).json({
+        available: false,
+        reason: 'SESSION_REQUIRED',
+        error: 'Please sign in to access your CareerOS workspace.',
+      });
+      return;
+    }
+    req.authUser = resolved.user;
+    req.sessionTokenHash = resolved.tokenHash;
+    next();
+  });
 }
 
-async function startServer() {
-  ensureStorageDirs();
+export function createCareerOSApp(storage: CareerOSStorage): Express {
   const app = express();
+  const requireAuth = createRequireAuth(storage);
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -870,195 +821,208 @@ async function startServer() {
     next();
   });
 
-  // Health & safe capability readiness (booleans only, never exposes secrets)
+  // Health & safe capability readiness (booleans & non-secret identifiers only)
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       status: 'ok',
       phase: 'CareerOS Galaxy',
-      storageMode: 'local-development',
+      storageMode: storage.storageMode,
+      storageBackend: storage.backend,
+      firestoreProjectId: storage.projectId,
       geminiConfigured: Boolean(getConfiguredGeminiKey()),
       timestamp: new Date().toISOString(),
     });
   });
 
   // =========================================================================
-  // AUTHENTICATION ENDPOINTS (Real scrypt + persistent HttpOnly sessions)
+  // AUTHENTICATION ENDPOINTS (Real scrypt + persistent Firestore/dev sessions)
   // =========================================================================
 
-  app.get('/api/auth/me', (req: Request, res: Response) => {
-    const resolved = resolveSessionUser(req);
-    const accounts = loadAccounts();
-    if (!resolved) {
-      res.json({
-        authenticated: false,
-        user: null,
-        sessionToken: null,
-        hasLegacyData: accounts.length === 0 && hasMeaningfulLegacyWorkspace(),
-      });
-      return;
-    }
-    res.json({
-      authenticated: true,
-      user: resolved.user,
-      sessionToken: resolved.rawToken,
-      hasLegacyData: false,
-    });
-  });
-
-  app.post('/api/auth/signup', requireCsrfGuard, (req: Request, res: Response) => {
-    const body = req.body as {
-      name?: unknown;
-      email?: unknown;
-      password?: unknown;
-      importLegacyData?: unknown;
-    } | null;
-
-    const name = sanitizeString(body?.name, 80);
-    const email = sanitizeString(body?.email, 120).toLowerCase();
-    const password = typeof body?.password === 'string' ? body.password : '';
-    const importLegacyData = Boolean(body?.importLegacyData);
-
-    if (name.length < 2) {
-      res.status(400).json({ error: 'Please enter your full name (at least 2 characters).' });
-      return;
-    }
-    if (!EMAIL_RE.test(email)) {
-      res.status(400).json({ error: 'Please enter a valid email address.' });
-      return;
-    }
-    if (password.length < 6 || password.length > 128) {
-      res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
-      return;
-    }
-
-    const accounts = loadAccounts();
-    if (accounts.some((a) => a.email === email)) {
-      res.status(409).json({
-        error: 'An account with this email already exists. Please log in instead.',
-      });
-      return;
-    }
-
-    const nowIso = new Date().toISOString();
-    const userId = `usr_${crypto.randomBytes(10).toString('hex')}`;
-    const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = hashPassword(password, salt);
-
-    const storedAccount: StoredAccount = {
-      id: userId,
-      email,
-      name,
-      passwordSalt: salt,
-      passwordHash,
-      createdAt: nowIso,
-    };
-
-    const isFirstAccount = accounts.length === 0;
-    accounts.push(storedAccount);
-    saveAccounts(accounts);
-
-    const publicUser = toPublicAccount(storedAccount);
-
-    let initialWorkspace = createFreshUserWorkspace(publicUser);
-    if (importLegacyData && isFirstAccount && hasMeaningfulLegacyWorkspace()) {
-      try {
-        const legacy = JSON.parse(
-          fs.readFileSync(LEGACY_WORKSPACE_FILE, 'utf-8')
-        ) as WorkspaceState;
-        if (legacy && typeof legacy === 'object' && legacy.studentProfile) {
-          initialWorkspace = hydrateStoredWorkspace(legacy, publicUser);
-        }
-      } catch {
-        // Keep clean workspace if legacy import fails
+  app.get(
+    '/api/auth/me',
+    asyncRoute(async (req: Request, res: Response) => {
+      const resolved = await resolveSessionUser(storage, req);
+      if (!resolved) {
+        const hasLegacyData =
+          storage.backend === 'local-file' &&
+          !(await storage.hasAnyAccount()) &&
+          hasMeaningfulLegacyWorkspace();
+        res.json({
+          authenticated: false,
+          user: null,
+          sessionToken: null,
+          hasLegacyData,
+        });
+        return;
       }
-    }
+      res.json({
+        authenticated: true,
+        user: resolved.user,
+        sessionToken: resolved.rawToken,
+        hasLegacyData: false,
+      });
+    })
+  );
 
-    writeUserWorkspace(publicUser.id, initialWorkspace);
+  app.post(
+    '/api/auth/signup',
+    requireCsrfGuard,
+    asyncRoute(async (req: Request, res: Response) => {
+      const body = req.body as {
+        name?: unknown;
+        email?: unknown;
+        password?: unknown;
+        importLegacyData?: unknown;
+      } | null;
 
-    const { rawToken } = createSessionForUser(publicUser.id);
-    setSessionCookie(req, res, rawToken);
+      const name = sanitizeString(body?.name, 80);
+      const email = sanitizeString(body?.email, 120).toLowerCase();
+      const password = typeof body?.password === 'string' ? body.password : '';
+      const importLegacyData = Boolean(body?.importLegacyData);
 
-    res.status(201).json({
-      user: publicUser,
-      workspace: initialWorkspace,
-      sessionToken: rawToken,
-    });
-  });
+      if (name.length < 2) {
+        res.status(400).json({ error: 'Please enter your full name (at least 2 characters).' });
+        return;
+      }
+      if (!EMAIL_RE.test(email)) {
+        res.status(400).json({ error: 'Please enter a valid email address.' });
+        return;
+      }
+      if (password.length < 6 || password.length > 128) {
+        res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
+        return;
+      }
 
-  app.post('/api/auth/login', requireCsrfGuard, (req: Request, res: Response) => {
-    const body = req.body as { email?: unknown; password?: unknown } | null;
-    const email = sanitizeString(body?.email, 120).toLowerCase();
-    const password = typeof body?.password === 'string' ? body.password : '';
+      const nowIso = new Date().toISOString();
+      const userId = `usr_${crypto.randomBytes(10).toString('hex')}`;
+      const salt = crypto.randomBytes(16).toString('hex');
+      const passwordHash = hashPassword(password, salt);
 
-    if (!EMAIL_RE.test(email) || !password) {
-      res.status(400).json({ error: 'Please enter both your email and password.' });
-      return;
-    }
+      const storedAccount: StoredAccount = {
+        id: userId,
+        email,
+        name,
+        passwordSalt: salt,
+        passwordHash,
+        createdAt: nowIso,
+      };
 
-    const accounts = loadAccounts();
-    const account = accounts.find((a) => a.email === email);
-    if (!account || !verifyPassword(password, account.passwordSalt, account.passwordHash)) {
-      res.status(401).json({ error: 'Invalid email or password.' });
-      return;
-    }
+      const publicUser = toPublicAccount(storedAccount);
+      let initialWorkspace = createFreshUserWorkspace(publicUser, storage.workspaceProvider);
 
-    const publicUser = toPublicAccount(account);
-    const workspace = readUserWorkspace(publicUser);
-    const { rawToken } = createSessionForUser(publicUser.id);
-    setSessionCookie(req, res, rawToken);
+      if (
+        storage.backend === 'local-file' &&
+        importLegacyData &&
+        !(await storage.hasAnyAccount()) &&
+        hasMeaningfulLegacyWorkspace()
+      ) {
+        try {
+          const legacy = JSON.parse(
+            fs.readFileSync(LEGACY_WORKSPACE_FILE, 'utf-8')
+          ) as WorkspaceState;
+          if (legacy && typeof legacy === 'object' && legacy.studentProfile) {
+            initialWorkspace = hydrateStoredWorkspace(
+              legacy,
+              publicUser,
+              storage.workspaceProvider
+            );
+          }
+        } catch {
+          // Keep clean workspace if legacy import file is malformed
+        }
+      }
 
-    res.json({
-      user: publicUser,
-      workspace,
-      sessionToken: rawToken,
-    });
-  });
+      // Atomically checks email uniqueness and writes account + initial workspace
+      await storage.createAccountWithWorkspace(storedAccount, initialWorkspace);
 
-  app.post('/api/auth/logout', requireCsrfGuard, (req: Request, res: Response) => {
-    const resolved = resolveSessionUser(req);
-    if (resolved) {
-      const remaining = loadSessions().filter((s) => s.tokenHash !== resolved.tokenHash);
-      saveSessions(remaining);
-    }
-    clearSessionCookie(req, res);
-    res.json({ ok: true });
-  });
+      const { rawToken } = await createSessionForUser(storage, publicUser.id);
+      setSessionCookie(req, res, rawToken);
+
+      res.status(201).json({
+        user: publicUser,
+        workspace: initialWorkspace,
+        sessionToken: rawToken,
+      });
+    })
+  );
+
+  app.post(
+    '/api/auth/login',
+    requireCsrfGuard,
+    asyncRoute(async (req: Request, res: Response) => {
+      const body = req.body as { email?: unknown; password?: unknown } | null;
+      const email = sanitizeString(body?.email, 120).toLowerCase();
+      const password = typeof body?.password === 'string' ? body.password : '';
+
+      if (!EMAIL_RE.test(email) || !password) {
+        res.status(400).json({ error: 'Please enter both your email and password.' });
+        return;
+      }
+
+      const account = await storage.findAccountByEmail(email);
+      if (!account || !verifyPassword(password, account.passwordSalt, account.passwordHash)) {
+        res.status(401).json({ error: 'Invalid email or password.' });
+        return;
+      }
+
+      const publicUser = toPublicAccount(account);
+      // Read-only lookup: login never creates or overwrites an account or workspace
+      const workspace = await loadWorkspaceForUser(storage, publicUser);
+      const { rawToken } = await createSessionForUser(storage, publicUser.id);
+      setSessionCookie(req, res, rawToken);
+
+      res.json({
+        user: publicUser,
+        workspace,
+        sessionToken: rawToken,
+      });
+    })
+  );
+
+  app.post(
+    '/api/auth/logout',
+    requireCsrfGuard,
+    asyncRoute(async (req: Request, res: Response) => {
+      const rawToken = extractRawSessionToken(req);
+      if (rawToken) {
+        const tokenHash = hashSessionToken(rawToken);
+        await storage.deleteSession(tokenHash);
+      }
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    })
+  );
 
   // =========================================================================
-  // AVATAR STATIC SERVING & UPLOAD (Magic-byte validated, path-confined)
+  // AVATAR SERVING & UPLOAD (Magic-byte validated, persisted in storage)
   // =========================================================================
 
-  app.get('/api/avatars/:filename', (req: Request, res: Response) => {
-    const filename = sanitizeString(req.params.filename, 100);
-    if (!SAFE_AVATAR_FILE_RE.test(filename)) {
-      res.status(400).json({ error: 'Invalid avatar path.' });
-      return;
-    }
-    const fullPath = path.resolve(AVATARS_DIR, filename);
-    try {
-      ensureSafePath(AVATARS_DIR, fullPath);
-    } catch {
-      res.status(400).json({ error: 'Invalid avatar path.' });
-      return;
-    }
-    if (!fs.existsSync(fullPath)) {
-      res.status(404).json({ error: 'Avatar not found.' });
-      return;
-    }
+  app.get(
+    '/api/avatars/:filename',
+    asyncRoute(async (req: Request, res: Response) => {
+      const filename = sanitizeString(req.params.filename, 100);
+      if (!isSafeAvatarFilename(filename)) {
+        res.status(400).json({ error: 'Invalid avatar path.' });
+        return;
+      }
 
-    const ext = path.extname(filename).toLowerCase();
-    const contentType =
-      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.sendFile(fullPath);
-  });
+      const avatar = await storage.getAvatar(filename);
+      if (!avatar) {
+        res.status(404).json({ error: 'Avatar not found.' });
+        return;
+      }
+
+      res.setHeader('Content-Type', avatar.contentType);
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      res.send(avatar.data);
+    })
+  );
 
   app.post(
     '/api/profile/avatar',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const body = req.body as { dataUrl?: unknown } | null;
       const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl.trim() : '';
@@ -1090,26 +1054,19 @@ async function startServer() {
         return;
       }
 
-      ensureStorageDirs();
-      const workspace = readUserWorkspace(user);
+      const workspace = await loadWorkspaceForUser(storage, user);
       const oldAvatarUrl = workspace.studentProfile.avatarUrl;
-
-      const filename = `avatar_${user.id}_${crypto.randomBytes(6).toString('hex')}.${detected.ext}`;
-      const fullPath = path.resolve(AVATARS_DIR, filename);
-      ensureSafePath(AVATARS_DIR, fullPath);
-
-      try {
-        fs.writeFileSync(fullPath, buffer);
-      } catch {
-        res.status(500).json({ error: 'Could not save profile picture right now.' });
-        return;
-      }
-
-      if (oldAvatarUrl) {
-        deleteAvatarFileByUrl(oldAvatarUrl);
-      }
-
       const nowIso = new Date().toISOString();
+      const filename = `avatar_${user.id}_${crypto.randomBytes(6).toString('hex')}.${detected.ext}`;
+
+      await storage.saveAvatar({
+        filename,
+        userId: user.id,
+        contentType: detected.mime,
+        data: buffer,
+        createdAt: nowIso,
+      });
+
       const avatarUrl = `/api/avatars/${filename}`;
       const updatedWorkspace: WorkspaceState = {
         ...workspace,
@@ -1120,21 +1077,25 @@ async function startServer() {
         },
         lastSyncedAt: nowIso,
       };
-      writeUserWorkspace(user.id, updatedWorkspace);
-      res.json(updatedWorkspace);
-    }
+      const saved = await saveWorkspaceForUser(storage, user.id, updatedWorkspace);
+
+      if (oldAvatarUrl) {
+        await deleteAvatarByUrl(storage, oldAvatarUrl);
+      }
+
+      res.json(saved);
+    })
   );
 
   app.delete(
     '/api/profile/avatar',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
-      const workspace = readUserWorkspace(user);
-      if (workspace.studentProfile.avatarUrl) {
-        deleteAvatarFileByUrl(workspace.studentProfile.avatarUrl);
-      }
+      const workspace = await loadWorkspaceForUser(storage, user);
+      const oldAvatarUrl = workspace.studentProfile.avatarUrl;
+
       const nowIso = new Date().toISOString();
       const updatedWorkspace: WorkspaceState = {
         ...workspace,
@@ -1145,27 +1106,36 @@ async function startServer() {
         },
         lastSyncedAt: nowIso,
       };
-      writeUserWorkspace(user.id, updatedWorkspace);
-      res.json(updatedWorkspace);
-    }
+      const saved = await saveWorkspaceForUser(storage, user.id, updatedWorkspace);
+
+      if (oldAvatarUrl) {
+        await deleteAvatarByUrl(storage, oldAvatarUrl);
+      }
+
+      res.json(saved);
+    })
   );
 
   // =========================================================================
   // AUTHENTICATED, USER-ISOLATED WORKSPACE ENDPOINTS
   // =========================================================================
 
-  app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-    const workspace = readUserWorkspace(req.authUser!);
-    res.json(workspace);
-  });
+  app.get(
+    '/api/workspace',
+    requireAuth,
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
+      const workspace = await loadWorkspaceForUser(storage, req.authUser!);
+      res.json(workspace);
+    })
+  );
 
   app.put(
     '/api/workspace',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
-      const current = readUserWorkspace(user);
+      const current = await loadWorkspaceForUser(storage, user);
       const body = req.body as Partial<WorkspaceState> | null;
       if (!body || typeof body !== 'object') {
         res.status(400).json({ error: 'Invalid workspace update payload.' });
@@ -1194,7 +1164,10 @@ async function startServer() {
         : current.discoveryState;
 
       const nextRoadmap = body.roadmap
-        ? sanitizeRoadmapObject(body.roadmap, current.roadmap, nowIso)
+        ? {
+            ...sanitizeRoadmapObject(body.roadmap, current.roadmap, nowIso),
+            studentId: user.id,
+          }
         : current.roadmap;
 
       const nextArchivedRoadmaps: Record<string, CareerRoadmap> = {
@@ -1204,14 +1177,47 @@ async function startServer() {
         for (const [cid, rm] of Object.entries(body.archivedRoadmaps).slice(0, 20)) {
           const cleanCid = sanitizeString(cid, 64);
           if (cleanCid && getCareerById(cleanCid) && rm && typeof rm === 'object') {
-            nextArchivedRoadmaps[cleanCid] = sanitizeRoadmapObject(
-              rm,
-              nextArchivedRoadmaps[cleanCid] ?? current.roadmap,
-              nowIso
-            );
+            nextArchivedRoadmaps[cleanCid] = {
+              ...sanitizeRoadmapObject(
+                rm,
+                nextArchivedRoadmaps[cleanCid] ?? current.roadmap,
+                nowIso
+              ),
+              studentId: user.id,
+            };
           }
         }
       }
+
+      const nextCareerGoals = Array.isArray(body.careerGoals)
+        ? body.careerGoals
+            .filter((g) => g && typeof g === 'object' && typeof g.id === 'string')
+            .slice(0, 20)
+            .map((g) => ({
+              id: sanitizeString(g.id, 80),
+              studentId: user.id,
+              title: sanitizeString(g.title, 140),
+              targetDomain: sanitizeString(g.targetDomain, 80),
+              targetCareerId: g.targetCareerId
+                ? sanitizeString(g.targetCareerId, 64)
+                : undefined,
+              targetCareerTitle: g.targetCareerTitle
+                ? sanitizeString(g.targetCareerTitle, 120)
+                : undefined,
+              targetTimelineMonths: Math.max(
+                1,
+                Math.min(120, Number(g.targetTimelineMonths) || 12)
+              ),
+              status: (g.status === 'draft' || g.status === 'achieved'
+                ? g.status
+                : 'active') as 'draft' | 'active' | 'achieved',
+              priority: (g.priority === 'secondary' ? 'secondary' : 'primary') as
+                | 'primary'
+                | 'secondary',
+              createdAt: sanitizeString(g.createdAt, 40) || nowIso,
+              updatedAt: sanitizeString(g.updatedAt, 40) || nowIso,
+            }))
+        : current.careerGoals;
 
       const nextSkills = Array.isArray(body.skills)
         ? body.skills
@@ -1227,20 +1233,77 @@ async function startServer() {
             }))
         : current.skills;
 
-      const nextStudentProfile =
+      const incomingProfile =
         body.studentProfile && typeof body.studentProfile === 'object'
-          ? {
-              ...current.studentProfile,
-              currentSkills: Array.isArray(body.studentProfile.currentSkills)
-                ? sanitizeStringArray(body.studentProfile.currentSkills, 40, 60)
-                : current.studentProfile.currentSkills,
-              profileReminderDismissed:
-                typeof body.studentProfile.profileReminderDismissed === 'boolean'
-                  ? body.studentProfile.profileReminderDismissed
-                  : current.studentProfile.profileReminderDismissed,
-              updatedAt: nowIso,
-            }
-          : current.studentProfile;
+          ? body.studentProfile
+          : null;
+
+      const nextStudentProfile = incomingProfile
+        ? {
+            ...current.studentProfile,
+            id: user.id,
+            email: user.email,
+            avatarUrl: current.studentProfile.avatarUrl,
+            createdAt: current.studentProfile.createdAt,
+            name:
+              typeof incomingProfile.name === 'string' && sanitizeString(incomingProfile.name, 80).length >= 2
+                ? sanitizeString(incomingProfile.name, 80)
+                : current.studentProfile.name,
+            college:
+              typeof incomingProfile.college === 'string'
+                ? sanitizeString(incomingProfile.college, 140)
+                : current.studentProfile.college,
+            degree:
+              typeof incomingProfile.degree === 'string'
+                ? sanitizeString(incomingProfile.degree, 120)
+                : current.studentProfile.degree,
+            academicYear:
+              typeof incomingProfile.academicYear === 'string'
+                ? (sanitizeString(
+                    incomingProfile.academicYear,
+                    60
+                  ) as WorkspaceState['studentProfile']['academicYear'])
+                : current.studentProfile.academicYear,
+            currentSkills: Array.isArray(incomingProfile.currentSkills)
+              ? sanitizeStringArray(incomingProfile.currentSkills, 40, 60)
+              : current.studentProfile.currentSkills,
+            interests: Array.isArray(incomingProfile.interests)
+              ? sanitizeStringArray(incomingProfile.interests, 20, 50)
+              : current.studentProfile.interests,
+            preferredCareerDomains: Array.isArray(incomingProfile.preferredCareerDomains)
+              ? sanitizeStringArray(incomingProfile.preferredCareerDomains, 12, 60)
+              : current.studentProfile.preferredCareerDomains,
+            careerGoals:
+              typeof incomingProfile.careerGoals === 'string'
+                ? sanitizeString(incomingProfile.careerGoals, 360)
+                : current.studentProfile.careerGoals,
+            preferredLearningStyle:
+              typeof incomingProfile.preferredLearningStyle === 'string'
+                ? (sanitizeString(
+                    incomingProfile.preferredLearningStyle,
+                    60
+                  ) as WorkspaceState['studentProfile']['preferredLearningStyle'])
+                : current.studentProfile.preferredLearningStyle,
+            availableStudyHoursPerWeek:
+              typeof incomingProfile.availableStudyHoursPerWeek === 'number' &&
+              Number.isFinite(incomingProfile.availableStudyHoursPerWeek)
+                ? Math.max(0, Math.min(80, incomingProfile.availableStudyHoursPerWeek))
+                : current.studentProfile.availableStudyHoursPerWeek,
+            location:
+              typeof incomingProfile.location === 'string'
+                ? sanitizeString(incomingProfile.location, 100)
+                : current.studentProfile.location,
+            onboardingCompleted:
+              typeof incomingProfile.onboardingCompleted === 'boolean'
+                ? incomingProfile.onboardingCompleted
+                : current.studentProfile.onboardingCompleted,
+            profileReminderDismissed:
+              typeof incomingProfile.profileReminderDismissed === 'boolean'
+                ? incomingProfile.profileReminderDismissed
+                : current.studentProfile.profileReminderDismissed,
+            updatedAt: nowIso,
+          }
+        : current.studentProfile;
 
       const nextLearningProgress = Array.isArray(body.learningProgress)
         ? body.learningProgress
@@ -1290,6 +1353,33 @@ async function startServer() {
             }))
         : current.projects;
 
+      const nextOpportunities = Array.isArray(body.opportunities)
+        ? body.opportunities
+            .filter((o) => o && typeof o === 'object' && typeof o.id === 'string')
+            .slice(0, 50)
+            .map((o) => ({
+              id: sanitizeString(o.id, 80),
+              studentId: user.id,
+              title: sanitizeString(o.title, 140),
+              organization: sanitizeString(o.organization, 120),
+              type: (o.type === 'Hackathon' ||
+              o.type === 'Fellowship' ||
+              o.type === 'Research' ||
+              o.type === 'Competition' ||
+              o.type === 'Internship'
+                ? o.type
+                : 'Internship') as
+                | 'Hackathon'
+                | 'Fellowship'
+                | 'Research'
+                | 'Competition'
+                | 'Internship',
+              deadline: sanitizeString(o.deadline, 40),
+              saved: Boolean(o.saved),
+              domain: sanitizeString(o.domain, 80),
+            }))
+        : current.opportunities;
+
       const nextApplications = Array.isArray(body.jobApplications)
         ? body.jobApplications
             .filter((a) => a && typeof a === 'object' && typeof a.id === 'string')
@@ -1297,22 +1387,24 @@ async function startServer() {
             .map((a) => ({
               id: sanitizeString(a.id, 80),
               studentId: user.id,
+              opportunityId: a.opportunityId
+                ? sanitizeString(a.opportunityId, 80)
+                : undefined,
               company: sanitizeString(a.company, 100),
               roleTitle: sanitizeString(a.roleTitle, 120),
-              type:
-                a.type === 'Internship' ||
-                a.type === 'Job' ||
-                a.type === 'Competition' ||
-                a.type === 'Scholarship'
-                  ? a.type
-                  : 'Internship',
-              stage:
-                a.stage === 'saved' ||
-                a.stage === 'applied' ||
-                a.stage === 'interview' ||
-                a.stage === 'offer'
-                  ? a.stage
-                  : 'saved',
+              type: (a.type === 'Internship' ||
+              a.type === 'Job' ||
+              a.type === 'Competition' ||
+              a.type === 'Scholarship'
+                ? a.type
+                : 'Internship') as 'Internship' | 'Job' | 'Competition' | 'Scholarship',
+              stage: (a.stage === 'saved' ||
+              a.stage === 'applied' ||
+              a.stage === 'interview' ||
+              a.stage === 'offer' ||
+              a.stage === 'archived'
+                ? a.stage
+                : 'saved') as 'saved' | 'applied' | 'interview' | 'offer' | 'archived',
               url: a.url ? sanitizeString(a.url, 300) : undefined,
               notes: a.notes ? sanitizeString(a.notes, 300) : undefined,
               appliedAt: a.appliedAt ? sanitizeString(a.appliedAt, 40) : undefined,
@@ -1324,6 +1416,7 @@ async function startServer() {
         body.professionalProfile && typeof body.professionalProfile === 'object'
           ? {
               ...current.professionalProfile,
+              studentId: user.id,
               headline: sanitizeString(body.professionalProfile.headline, 160),
               summary: body.professionalProfile.summary
                 ? sanitizeString(body.professionalProfile.summary, 500)
@@ -1348,6 +1441,36 @@ async function startServer() {
             }
           : current.professionalProfile;
 
+      const nextRecommendations = Array.isArray(body.recommendations)
+        ? body.recommendations
+            .filter((r) => r && typeof r === 'object' && typeof r.id === 'string')
+            .slice(0, 20)
+            .map((r) => ({
+              id: sanitizeString(r.id, 80),
+              studentId: user.id,
+              title: sanitizeString(r.title, 140),
+              rationale: sanitizeString(r.rationale, 360),
+              impactLabel: sanitizeString(r.impactLabel, 80),
+              actionLabel: sanitizeString(r.actionLabel, 80),
+              actionType: (r.actionType === 'open-onboarding' ||
+              r.actionType === 'edit-profile' ||
+              r.actionType === 'navigate-module'
+                ? r.actionType
+                : 'navigate-module') as
+                | 'open-onboarding'
+                | 'edit-profile'
+                | 'navigate-module',
+              targetModule: r.targetModule,
+              priority: (r.priority === 'high' || r.priority === 'low'
+                ? r.priority
+                : 'medium') as 'high' | 'medium' | 'low',
+              source: (r.source === 'ai-agent' ? 'ai-agent' : 'system-rule') as
+                | 'system-rule'
+                | 'ai-agent',
+              createdAt: sanitizeString(r.createdAt, 40) || nowIso,
+            }))
+        : current.recommendations;
+
       const nextActivities = Array.isArray(body.activities)
         ? body.activities
             .filter((a) => a && typeof a === 'object' && typeof a.id === 'string')
@@ -1370,22 +1493,25 @@ async function startServer() {
       const updated: WorkspaceState = {
         ...current,
         studentProfile: nextStudentProfile,
+        careerGoals: nextCareerGoals,
         skills: nextSkills,
         roadmap: nextRoadmap,
         archivedRoadmaps: nextArchivedRoadmaps,
         learningProgress: nextLearningProgress,
         projects: nextProjects,
+        opportunities: nextOpportunities,
         jobApplications: nextApplications,
         professionalProfile: nextProfessionalProfile,
         resumeData: nextResumeData,
+        recommendations: nextRecommendations,
         activities: nextActivities,
         notifications: sanitizedNotifications,
         discoveryState: nextDiscoveryState,
         lastSyncedAt: nowIso,
       };
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   // Discover interconnected server actions (single source of truth, user-scoped)
@@ -1393,68 +1519,72 @@ async function startServer() {
     '/api/discover/save',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const careerId = sanitizeString((req.body as { careerId?: unknown })?.careerId, 64);
       if (!getCareerById(careerId)) {
         res.status(400).json({ error: 'Invalid careerId.' });
         return;
       }
-      const updated = toggleSavedCareerInWorkspace(readUserWorkspace(user), careerId);
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const current = await loadWorkspaceForUser(storage, user);
+      const updated = toggleSavedCareerInWorkspace(current, careerId);
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   app.post(
     '/api/discover/select-primary',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const careerId = sanitizeString((req.body as { careerId?: unknown })?.careerId, 64);
       if (!getCareerById(careerId)) {
         res.status(400).json({ error: 'Invalid careerId.' });
         return;
       }
-      const updated = selectPrimaryCareerInWorkspace(readUserWorkspace(user), careerId);
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const current = await loadWorkspaceForUser(storage, user);
+      const updated = selectPrimaryCareerInWorkspace(current, careerId);
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   app.post(
     '/api/discover/transfer-gaps',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const careerId = sanitizeString((req.body as { careerId?: unknown })?.careerId, 64);
       if (!getCareerById(careerId)) {
         res.status(400).json({ error: 'Invalid careerId.' });
         return;
       }
-      const updated = transferSkillGapsToWorkspace(readUserWorkspace(user), careerId);
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const current = await loadWorkspaceForUser(storage, user);
+      const updated = transferSkillGapsToWorkspace(current, careerId);
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   app.post(
     '/api/discover/view',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const careerId = sanitizeString((req.body as { careerId?: unknown })?.careerId, 64);
       if (!getCareerById(careerId)) {
         res.status(400).json({ error: 'Invalid careerId.' });
         return;
       }
-      const updated = recordViewedCareerInWorkspace(readUserWorkspace(user), careerId);
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const current = await loadWorkspaceForUser(storage, user);
+      const updated = recordViewedCareerInWorkspace(current, careerId);
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   // =========================================================================
@@ -1465,9 +1595,9 @@ async function startServer() {
     '/api/ai/discover-insight',
     requireCsrfGuard,
     requireAuth,
-    async (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
-      const workspace = readUserWorkspace(user);
+      const workspace = await loadWorkspaceForUser(storage, user);
       const careerId = sanitizeString((req.body as { careerId?: unknown })?.careerId, 64);
       const career = getCareerById(careerId);
       if (!career) {
@@ -1523,7 +1653,7 @@ async function startServer() {
           message: classified.userMessage,
         });
       }
-    }
+    })
   );
 
   // Career Assistant endpoint (multi-turn, bounded retries on temporary errors)
@@ -1531,9 +1661,9 @@ async function startServer() {
     '/api/ai/assistant',
     requireCsrfGuard,
     requireAuth,
-    async (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
-      const workspace = readUserWorkspace(user);
+      const workspace = await loadWorkspaceForUser(storage, user);
       const body = req.body as {
         question?: unknown;
         history?: unknown;
@@ -1614,7 +1744,7 @@ async function startServer() {
           message: classified.userMessage,
         });
       }
-    }
+    })
   );
 
   // Interview Practice Studio — Generate Question (real server-side Gemini)
@@ -1622,7 +1752,7 @@ async function startServer() {
     '/api/ai/interview/question',
     requireCsrfGuard,
     requireAuth,
-    async (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const body = req.body as {
         careerTitle?: unknown;
         domain?: unknown;
@@ -1711,7 +1841,7 @@ async function startServer() {
           message: classified.userMessage,
         });
       }
-    }
+    })
   );
 
   // Interview Practice Studio — Evaluate Student Answer (real server-side Gemini)
@@ -1719,7 +1849,7 @@ async function startServer() {
     '/api/ai/interview/feedback',
     requireCsrfGuard,
     requireAuth,
-    async (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const body = req.body as {
         question?: unknown;
         studentAnswer?: unknown;
@@ -1833,7 +1963,7 @@ async function startServer() {
           message: classified.userMessage,
         });
       }
-    }
+    })
   );
 
   // Validate and persist student onboarding / profile updates (user-scoped)
@@ -1841,7 +1971,7 @@ async function startServer() {
     '/api/profile',
     requireCsrfGuard,
     requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
+    asyncRoute(async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const raw = req.body as Record<string, unknown> | null;
       if (!raw || typeof raw !== 'object') {
@@ -1875,7 +2005,7 @@ async function startServer() {
         return;
       }
 
-      const current = readUserWorkspace(user);
+      const current = await loadWorkspaceForUser(storage, user);
       const synced = syncProfileIntoWorkspace(current, input);
       const updated: WorkspaceState = {
         ...synced,
@@ -1890,17 +2020,12 @@ async function startServer() {
 
       // Sync account display name if changed
       if (input.name && input.name !== user.name) {
-        const accounts = loadAccounts();
-        const idx = accounts.findIndex((a) => a.id === user.id);
-        if (idx >= 0) {
-          accounts[idx] = { ...accounts[idx], name: input.name };
-          saveAccounts(accounts);
-        }
+        await storage.updateAccountName(user.id, input.name);
       }
 
-      writeUserWorkspace(user.id, updated);
-      res.json(updated);
-    }
+      const saved = await saveWorkspaceForUser(storage, user.id, updated);
+      res.json(saved);
+    })
   );
 
   // Reserved server-side Gemini AI namespace
@@ -1910,6 +2035,57 @@ async function startServer() {
       code: 'NOT_IMPLEMENTED',
     });
   });
+
+  // Centralized error handler — never swallows database failures or leaks secrets
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+
+    if (err instanceof DuplicateEmailError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+
+    if (err instanceof InvalidStorageIdError) {
+      res.status(err.statusCode).json({ error: err.message, code: err.code });
+      return;
+    }
+
+    if (err instanceof StorageOperationError) {
+      res.status(err.statusCode).json({
+        error: err.publicMessage,
+        code: err.publicCode,
+      });
+      return;
+    }
+
+    // Handle malformed JSON bodies from express.json() cleanly
+    if (
+      err &&
+      typeof err === 'object' &&
+      'type' in err &&
+      (err as { type?: unknown }).type === 'entity.parse.failed'
+    ) {
+      res.status(400).json({ error: 'Malformed JSON request body.' });
+      return;
+    }
+
+    console.error(
+      `[CareerOS API] Unhandled error on ${req.method} ${req.path}: ${sanitizeDiagnosticMessage(
+        err
+      )}`
+    );
+    res.status(500).json({
+      error: 'An unexpected server error occurred. Please try again.',
+      code: 'INTERNAL_SERVER_ERROR',
+    });
+  });
+
+  return app;
+}
+
+async function startServer() {
+  const storage = await initializeStorage(process.env);
+  const app = createCareerOSApp(storage);
 
   if (IS_PRODUCTION) {
     const distDir = path.resolve(process.cwd(), 'dist');
@@ -1926,11 +2102,21 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CareerOS server listening on http://localhost:${PORT}`);
+    console.log(
+      `CareerOS server listening on http://localhost:${PORT} (storage=${storage.backend}${
+        storage.projectId ? `, project=${storage.projectId}` : ''
+      })`
+    );
   });
 }
 
-startServer().catch((error) => {
-  console.error('Failed to start CareerOS server:', error);
-  process.exit(1);
-});
+const isDirectEntrypoint =
+  typeof process.argv[1] === 'string' &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectEntrypoint) {
+  startServer().catch((error) => {
+    console.error('Failed to start CareerOS server:', error);
+    process.exit(1);
+  });
+}
